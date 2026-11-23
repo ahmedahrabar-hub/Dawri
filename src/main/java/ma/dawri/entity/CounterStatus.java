@@ -5,9 +5,9 @@ package ma.dawri.entity;
  */
 public enum CounterStatus {
 
-    OPEN,     // ouvert : l'agent sert les usagers
-    PAUSED,   // en pause temporaire
-    CLOSED;   // fermé
+    OPEN,
+    PAUSED,
+    CLOSED;   
 
     /**
      * Seul un guichet ouvert peut appeler le ticket suivant.
