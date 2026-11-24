@@ -2,14 +2,18 @@ package ma.dawri.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.entity.Branch;
+import ma.dawri.entity.Counter;
 import ma.dawri.entity.ServiceType;
 import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketSource;
 import ma.dawri.entity.TicketStatus;
+import ma.dawri.exception.EmptyQueueException;
 import ma.dawri.mapper.TicketMapper;
+import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.TicketService;
@@ -24,6 +28,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -35,6 +40,7 @@ public class TicketServiceImpl implements TicketService {
 
     private final TicketRepository ticketRepository;
     private final ServiceTypeRepository serviceTypeRepository;
+    private final CounterRepository counterRepository;
     private final TicketMapper ticketMapper;
 
     /** false en développement pour pouvoir tester en dehors des horaires d'ouverture. */
@@ -86,6 +92,47 @@ public class TicketServiceImpl implements TicketService {
         }
         log.info("Ticket {} annulé", ticket.getNumber());
         return ticketMapper.toResponse(ticket, null);
+    }
+
+    // ---------------- Agent ----------------
+
+    @Override
+    @Transactional
+    public AgentTicketResponse callNext(Long counterId) {
+        // 1. Verrouiller le guichet : un double-clic du même agent passe en deux temps
+        Counter counter = counterRepository.findByIdForUpdate(counterId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Guichet introuvable"));
+
+        // 2. Règles métier : guichet ouvert, et ticket précédent terminé
+        if (!counter.getStatus().peutAppeler()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le guichet " + counter.getNumber() + " n'est pas ouvert (" + counter.getStatus() + ")");
+        }
+        if (ticketRepository.existsByCounterIdAndStatus(counterId, TicketStatus.CALLED)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le guichet " + counter.getNumber()
+                            + " a déjà un ticket appelé : terminez-le avant d'appeler le suivant");
+        }
+
+        // 3. Services traités par ce guichet
+        List<Long> serviceIds = counter.getServices().stream()
+                .map(ServiceType::getId)
+                .toList();
+        if (serviceIds.isEmpty()) {
+            throw new EmptyQueueException(counter.getNumber());
+        }
+
+        // 4. Prochain ticket : FOR UPDATE SKIP LOCKED, un autre agent ne peut pas le prendre
+        Ticket ticket = ticketRepository.findNextWaitingForUpdate(serviceIds)
+                .orElseThrow(() -> new EmptyQueueException(counter.getNumber()));
+
+        // 5. Transition WAITING → CALLED (règle dans l'entité).
+        //    Pas besoin de save() : Hibernate enregistre la modification au commit (dirty checking).
+        ticket.call(counter);
+
+        log.info("Ticket {} appelé au guichet {}", ticket.getNumber(), counter.getNumber());
+        return ticketMapper.toAgentResponse(ticket);
     }
 
     // ---------------- Méthodes privées ----------------

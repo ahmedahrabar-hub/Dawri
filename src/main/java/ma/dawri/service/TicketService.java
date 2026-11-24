@@ -1,13 +1,16 @@
 package ma.dawri.service;
 
+import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
 
 /**
- * Opérations du citoyen sur son ticket.
- * Les opérations de l'agent (appeler, servir...) seront ajoutées aux étapes 4 et 5.
+ * Opérations sur les tickets : celles du citoyen (prendre, consulter, annuler)
+ * et celles de l'agent (appeler le suivant ; servir, absent, rappel à l'étape 5).
  */
 public interface TicketService {
+
+    // ---------------- Citoyen ----------------
 
     /**
      * Crée un ticket en attente pour le service demandé.
@@ -20,4 +23,13 @@ public interface TicketService {
 
     /** Annule le ticket du citoyen (seulement s'il est encore en attente). */
     TicketResponse cancel(String accessToken);
+
+    // ---------------- Agent ----------------
+
+    /**
+     * Appelle le prochain ticket parmi les services du guichet
+     * (priorité la plus forte, puis le plus ancien).
+     * Deux agents qui appellent au même instant obtiennent toujours deux tickets différents.
+     */
+    AgentTicketResponse callNext(Long counterId);
 }

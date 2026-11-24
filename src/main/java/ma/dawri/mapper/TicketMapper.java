@@ -1,5 +1,6 @@
 package ma.dawri.mapper;
 
+import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.entity.Ticket;
 import org.springframework.stereotype.Component;
@@ -11,12 +12,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class TicketMapper {
 
-    
+    /**
+     * Ticket vu par le citoyen (contient son jeton d'accès).
+     *
+     * @param position nombre de personnes devant (null si le ticket n'est plus en attente)
+     */
     public TicketResponse toResponse(Ticket ticket, Integer position) {
-        Integer counterNumber = ticket.getCounter() != null
-                ? ticket.getCounter().getNumber()
-                : null;
-
         return new TicketResponse(
                 ticket.getNumber(),
                 ticket.getStatus(),
@@ -26,9 +27,29 @@ public class TicketMapper {
                 ticket.getAccessToken(),
                 position,
                 ticket.getEstimatedWaitSeconds(),
-                counterNumber,
+                numeroGuichet(ticket),
                 ticket.getCreatedAt(),
                 ticket.getCalledAt()
         );
+    }
+
+    /** Ticket vu par l'agent : sans jeton d'accès. */
+    public AgentTicketResponse toAgentResponse(Ticket ticket) {
+        return new AgentTicketResponse(
+                ticket.getId(),
+                ticket.getNumber(),
+                ticket.getStatus(),
+                ticket.getPriority(),
+                ticket.getSource(),
+                ticket.getServiceType().getName(),
+                numeroGuichet(ticket),
+                ticket.getCreatedAt(),
+                ticket.getCalledAt()
+        );
+    }
+
+    /** Numéro du guichet qui a appelé le ticket, ou null s'il n'a pas encore été appelé. */
+    private Integer numeroGuichet(Ticket ticket) {
+        return ticket.getCounter() != null ? ticket.getCounter().getNumber() : null;
     }
 }

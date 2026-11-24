@@ -6,13 +6,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 
 /**
- * Accès aux tickets. La requête « appeler le suivant » (SKIP LOCKED)
- * sera ajoutée à l'étape 4.
+ * Accès aux tickets, dont la requête « appeler le suivant » (SKIP LOCKED).
  */
 public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
@@ -38,4 +38,23 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
                     @Param("poids") int poids,
                     @Param("createdAt") Instant createdAt,
                     @Param("waiting") TicketStatus waiting);
+    /**
+     * Prochain ticket à appeler parmi les services du guichet.
+     * FOR UPDATE verrouille la ligne trouvée jusqu'au commit ;
+     * SKIP LOCKED saute les lignes déjà verrouillées par un autre agent :
+     * deux agents ne peuvent jamais obtenir le même ticket, et aucun n'attend l'autre.
+     * Requête native : JPQL ne connaît pas SKIP LOCKED (spécifique à MySQL 8 / PostgreSQL).
+     */
+    @Query(value = """
+            SELECT * FROM ticket
+            WHERE service_type_id IN (:serviceIds)
+              AND status = 'WAITING'
+            ORDER BY priority_weight DESC, created_at ASC
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    Optional<Ticket> findNextWaitingForUpdate(@Param("serviceIds") Collection<Long> serviceIds);
+
+    /** Le guichet a-t-il déjà un ticket dans cet état (ex. CALLED, non terminé) ? */
+    boolean existsByCounterIdAndStatus(Long counterId, TicketStatus status);
 }
