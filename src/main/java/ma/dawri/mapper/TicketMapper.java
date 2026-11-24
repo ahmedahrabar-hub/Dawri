@@ -2,6 +2,7 @@ package ma.dawri.mapper;
 
 import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.TicketResponse;
+import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.Ticket;
 import org.springframework.stereotype.Component;
 
@@ -15,9 +16,10 @@ public class TicketMapper {
     /**
      * Ticket vu par le citoyen (contient son jeton d'accès).
      *
-     * @param position nombre de personnes devant (null si le ticket n'est plus en attente)
+     * @param position   nombre de personnes devant (null si le ticket n'est plus en attente)
+     * @param estimation attente estimée maintenant (null si le ticket n'est plus en attente)
      */
-    public TicketResponse toResponse(Ticket ticket, Integer position) {
+    public TicketResponse toResponse(Ticket ticket, Integer position, WaitEstimate estimation) {
         return new TicketResponse(
                 ticket.getNumber(),
                 ticket.getStatus(),
@@ -26,7 +28,8 @@ public class TicketMapper {
                 ticket.getServiceType().getName(),
                 ticket.getAccessToken(),
                 position,
-                ticket.getEstimatedWaitSeconds(),
+                estimation != null ? estimation.seconds() : null,
+                estimation != null ? estimation.label() : null,
                 numeroGuichet(ticket),
                 ticket.getCreatedAt(),
                 ticket.getCalledAt()

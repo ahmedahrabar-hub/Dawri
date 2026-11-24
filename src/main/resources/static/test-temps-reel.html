@@ -19,7 +19,7 @@
     .carte { background: #fff; border-radius: 8px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); min-height: 300px; }
     .carte h2 { font-size: 15px; margin: 0 0 4px; }
     .carte .topic { font-family: monospace; font-size: 11px; color: #6b7385; margin-bottom: 8px; }
-    .grand { font-size: 40px; font-weight: 700; text-align: center; margin: 12px 0; }
+    .grand { font-size: 28px; font-weight: 700; text-align: center; margin: 12px 0; }
     .log { font-family: monospace; font-size: 11px; white-space: pre-wrap; max-height: 260px; overflow: auto; border-top: 1px solid #e3e6eb; padding-top: 6px; }
     .log div { padding: 3px 0; border-bottom: 1px dashed #e3e6eb; }
     @media (max-width: 900px) { .colonnes { grid-template-columns: 1fr; } }
@@ -39,6 +39,7 @@
     <button onclick="prendreTicket()">1. Prendre un ticket</button>
     Guichet <input id="guichet" value="1">
     <button onclick="action('/api/counters/' + val('guichet') + '/open')">Ouvrir le guichet</button>
+    <button onclick="action('/api/counters/' + val('guichet') + '/pause')">Mettre en pause</button>
     <button onclick="appeler()">2. Appeler le suivant</button>
     <button onclick="servir()">3. Servir le ticket appelé</button>
   </div>
@@ -107,8 +108,8 @@
     }));
     abonnements.push(client.subscribe(tQueue, m => {
       const q = JSON.parse(m.body);
-      document.getElementById('file').textContent = `${q.waitingCount} en attente`;
-      journal('log-queue', { attente: q.waitingCount, ordre: q.waiting.map(t => t.number) });
+      document.getElementById('file').textContent = `${q.waitingCount} en attente · ${q.openCounters} guichet(s)`;
+      journal('log-queue', { attente: q.waitingCount, guichetsOuverts: q.openCounters, ordre: q.waiting.map(t => t.number) });
     }));
 
     if (val('jeton')) {
@@ -117,9 +118,10 @@
       abonnements.push(client.subscribe(tTicket, m => {
         const t = JSON.parse(m.body);
         document.getElementById('citoyen').textContent = t.status === 'WAITING'
-          ? `${t.number} · position ${t.position}`
+          ? `${t.number} · position ${t.position} · ${t.estimatedWaitLabel}`
           : `${t.number} · ${t.status}${t.counterNumber ? ' · guichet ' + t.counterNumber : ''}`;
-        journal('log-ticket', { number: t.number, status: t.status, position: t.position, guichet: t.counterNumber });
+        journal('log-ticket', { number: t.number, status: t.status, position: t.position,
+                                attente: t.estimatedWaitSeconds, libelle: t.estimatedWaitLabel, guichet: t.counterNumber });
       }));
     }
   }
@@ -140,7 +142,7 @@
     if (t) {
       document.getElementById('jeton').value = t.accessToken;
       abonner();
-      document.getElementById('citoyen').textContent = `${t.number} · position ${t.position}`;
+      document.getElementById('citoyen').textContent = `${t.number} · position ${t.position} · ${t.estimatedWaitLabel}`;
     }
   }
 

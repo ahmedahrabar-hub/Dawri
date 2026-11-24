@@ -6,6 +6,7 @@ import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.dto.TransferRequest;
+import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.Branch;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.ServiceType;
@@ -22,6 +23,7 @@ import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.TicketService;
+import ma.dawri.service.WaitTimeService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,7 @@ public class TicketServiceImpl implements TicketService {
     private final ServiceTypeRepository serviceTypeRepository;
     private final CounterRepository counterRepository;
     private final TicketMapper ticketMapper;
+    private final WaitTimeService waitTimeService;
 
     /** Publie un TicketEvent ; QueueBroadcastService le diffuse en temps réel après le commit. */
     private final ApplicationEventPublisher events;
@@ -82,18 +85,26 @@ public class TicketServiceImpl implements TicketService {
                 TicketSource.EN_LIGNE, request.phone(), genererJeton());
         ticketRepository.save(ticket);
 
-        log.info("Ticket {} créé pour le service « {} »", numero, service.getName());
+        // 6. Position et attente estimée. L'estimation initiale est ENREGISTRÉE sur le ticket :
+        //    comparée plus tard à l'attente réelle (calledAt − createdAt), elle prouve la fiabilité de l'estimation.
+        Integer position = calculerPosition(ticket);
+        WaitEstimate estimation = waitTimeService.estimer(service, position);
+        ticket.setEstimatedWaitSeconds(estimation.seconds());   // dirty checking : UPDATE au commit
+
+        log.info("Ticket {} créé pour le service « {} » (position {}, {})",
+                numero, service.getName(), position, estimation.label());
         events.publishEvent(TicketEvent.of(ticket.getId(), Type.CREATED));
 
-        // 6. Réponse avec la position dans la file
-        return ticketMapper.toResponse(ticket, calculerPosition(ticket));
+        return ticketMapper.toResponse(ticket, position, estimation);
     }
 
     @Override
     @Transactional(readOnly = true)
     public TicketResponse getByToken(String accessToken) {
         Ticket ticket = trouverParJeton(accessToken);
-        return ticketMapper.toResponse(ticket, calculerPosition(ticket));
+        Integer position = calculerPosition(ticket);
+        WaitEstimate estimation = position != null ? waitTimeService.estimer(ticket.getServiceType(), position) : null;
+        return ticketMapper.toResponse(ticket, position, estimation);
     }
 
     @Override
@@ -103,7 +114,7 @@ public class TicketServiceImpl implements TicketService {
         ticket.cancel();   // la règle WAITING → CANCELLED est dans l'entité
         log.info("Ticket {} annulé", ticket.getNumber());
         events.publishEvent(TicketEvent.of(ticket.getId(), Type.CANCELLED));
-        return ticketMapper.toResponse(ticket, null);
+        return ticketMapper.toResponse(ticket, null, null);
     }
 
     // ---------------- Agent ----------------

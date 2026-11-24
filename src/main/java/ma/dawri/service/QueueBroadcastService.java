@@ -4,12 +4,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.dawri.dto.DisplayMessage;
 import ma.dawri.dto.QueueSnapshot;
+import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.ServiceType;
 import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketStatus;
+import ma.dawri.event.CounterEvent;
 import ma.dawri.event.TicketEvent;
 import ma.dawri.event.TicketEvent.Type;
 import ma.dawri.mapper.TicketMapper;
+import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -35,7 +38,9 @@ public class QueueBroadcastService {
 
     private final TicketRepository ticketRepository;
     private final ServiceTypeRepository serviceTypeRepository;
+    private final CounterRepository counterRepository;
     private final TicketMapper ticketMapper;
+    private final WaitTimeService waitTimeService;
     private final SimpMessagingTemplate messaging;
 
     /**
@@ -74,7 +79,7 @@ public class QueueBroadcastService {
         // 2. Le citoyen concerné, si son ticket a quitté la file (appelé, servi, absent, annulé)
         if (ticket.getStatus() != TicketStatus.WAITING) {
             messaging.convertAndSend("/topic/ticket/" + ticket.getAccessToken(),
-                    ticketMapper.toResponse(ticket, null));
+                    ticketMapper.toResponse(ticket, null, null));
         }
 
         // 3. La file du service (et l'ancienne file en cas de transfert)
@@ -85,22 +90,40 @@ public class QueueBroadcastService {
     }
 
     /**
+     * Un guichet a été ouvert, mis en pause ou fermé : le nombre de guichets ouverts change,
+     * donc l'attente estimée de TOUS les citoyens des services de ce guichet change aussi.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public void onCounterEvent(CounterEvent event) {
+        try {
+            counterRepository.findById(event.counterId())
+                    .ifPresent(guichet -> guichet.getServices().forEach(this::diffuserFile));
+        } catch (Exception e) {
+            log.warn("Diffusion temps réel impossible pour le guichet {}", event.counterId(), e);
+        }
+    }
+
+    /**
      * Une seule requête, dans l'ordre d'appel : l'indice de chaque ticket est sa position.
-     * On prévient les agents (file complète) puis chaque citoyen en attente (sa nouvelle position).
+     * On prévient les agents (file complète) puis chaque citoyen en attente (position + attente estimée).
      */
     private void diffuserFile(ServiceType service) {
         List<Ticket> enAttente = ticketRepository
                 .findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(service.getId(), TicketStatus.WAITING);
+        List<WaitEstimate> estimations = waitTimeService.estimerFile(service, enAttente.size());
 
         messaging.convertAndSend("/topic/service/" + service.getId() + "/queue", new QueueSnapshot(
                 service.getId(),
                 service.getName(),
                 enAttente.size(),
+                waitTimeService.guichetsOuverts(service.getId()),
                 enAttente.stream().map(ticketMapper::toAgentResponse).toList()));
 
         for (int position = 0; position < enAttente.size(); position++) {
             Ticket t = enAttente.get(position);
-            messaging.convertAndSend("/topic/ticket/" + t.getAccessToken(), ticketMapper.toResponse(t, position));
+            messaging.convertAndSend("/topic/ticket/" + t.getAccessToken(),
+                    ticketMapper.toResponse(t, position, estimations.get(position)));
         }
     }
 }
