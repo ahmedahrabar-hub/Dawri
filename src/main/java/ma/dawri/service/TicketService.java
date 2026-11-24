@@ -3,10 +3,11 @@ package ma.dawri.service;
 import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
+import ma.dawri.dto.TransferRequest;
 
 /**
  * Opérations sur les tickets : celles du citoyen (prendre, consulter, annuler)
- * et celles de l'agent (appeler le suivant ; servir, absent, rappel à l'étape 5).
+ * et celles de l'agent (appeler le suivant, servir, absent, rappel, transfert).
  */
 public interface TicketService {
 
@@ -32,4 +33,16 @@ public interface TicketService {
      * Deux agents qui appellent au même instant obtiennent toujours deux tickets différents.
      */
     AgentTicketResponse callNext(Long counterId);
+
+    /** CALLED → SERVED, et mise à jour de la durée moyenne du service. */
+    AgentTicketResponse serve(Long ticketId);
+
+    /** CALLED → NO_SHOW : le citoyen ne s'est pas présenté. */
+    AgentTicketResponse markNoShow(Long ticketId);
+
+    /** Nouvel appel du même ticket (le délai d'absence repart de zéro). */
+    AgentTicketResponse recall(Long ticketId);
+
+    /** Renvoie le ticket en attente dans un autre service de la même agence, sans perdre sa place. */
+    AgentTicketResponse transfer(Long ticketId, TransferRequest request);
 }

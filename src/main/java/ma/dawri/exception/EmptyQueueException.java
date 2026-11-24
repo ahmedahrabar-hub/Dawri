@@ -1,14 +1,11 @@
 package ma.dawri.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
 /**
  * Levée quand un guichet appelle le suivant alors qu'aucun ticket
  * n'attend dans ses services. Situation métier normale, pas un bug.
+ * Cas particulier de ressource introuvable : traduite en 404.
  */
-@ResponseStatus(HttpStatus.NOT_FOUND)
-public class EmptyQueueException extends RuntimeException {
+public class EmptyQueueException extends ResourceNotFoundException {
 
     public EmptyQueueException(int numeroGuichet) {
         super("Aucun ticket en attente pour le guichet " + numeroGuichet);
