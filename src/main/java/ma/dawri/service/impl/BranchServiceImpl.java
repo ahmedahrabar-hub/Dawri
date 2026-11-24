@@ -3,6 +3,8 @@ package ma.dawri.service.impl;
 import lombok.RequiredArgsConstructor;
 import ma.dawri.dto.BranchResponse;
 import ma.dawri.dto.DisplayMessage;
+import ma.dawri.dto.QrResponse;
+import ma.dawri.security.QrSigningService;
 import ma.dawri.mapper.TicketMapper;
 import ma.dawri.dto.ServiceStatusResponse;
 import ma.dawri.dto.WaitEstimate;
@@ -34,6 +36,7 @@ public class BranchServiceImpl implements BranchService {
     private final TicketRepository ticketRepository;
     private final WaitTimeService waitTimeService;
     private final TicketMapper ticketMapper;
+    private final QrSigningService qrSigningService;
 
     @Override
     @Transactional(readOnly = true)
@@ -64,6 +67,15 @@ public class BranchServiceImpl implements BranchService {
         return ticketRepository.findTop6ByServiceTypeBranchIdAndCalledAtIsNotNullOrderByCalledAtDesc(branchId).stream()
                 .map(t -> ticketMapper.toDisplay(t, false))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public QrResponse qrCode(Long branchId) {
+        Branch agence = branchRepository.findById(branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agence introuvable"));
+        String chemin = "/?agence=" + branchId + "&qr=" + qrSigningService.signer(branchId);
+        return new QrResponse(branchId, agence.getName(), chemin);
     }
 
     /** Un ticket pris maintenant arriverait derrière tous ceux qui attendent : position = nombre en attente. */

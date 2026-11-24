@@ -47,6 +47,7 @@ public class QueueBroadcastService {
     private final WaitTimeService waitTimeService;
     private final SimpMessagingTemplate messaging;
     private final ApplicationEventPublisher events;
+    private final LiveStatsService liveStatsService;
 
     /** Tickets déjà prévenus que leur tour approche (en mémoire : au pire, un doublon après un redémarrage). */
     private final Set<Long> alertesEnvoyees = ConcurrentHashMap.newKeySet();
@@ -91,6 +92,13 @@ public class QueueBroadcastService {
         if (event.ancienServiceTypeId() != null) {
             serviceTypeRepository.findById(event.ancienServiceTypeId()).ifPresent(this::diffuserFile);
         }
+
+        // 4. Les chiffres en direct du tableau de bord du responsable
+        diffuserStats(service.getBranch().getId());
+    }
+
+    private void diffuserStats(Long branchId) {
+        messaging.convertAndSend("/topic/branch/" + branchId + "/stats", liveStatsService.calculer(branchId));
     }
 
     /**
@@ -102,7 +110,10 @@ public class QueueBroadcastService {
     public void onCounterEvent(CounterEvent event) {
         try {
             counterRepository.findById(event.counterId())
-                    .ifPresent(guichet -> guichet.getServices().forEach(this::diffuserFile));
+                    .ifPresent(guichet -> {
+                        guichet.getServices().forEach(this::diffuserFile);
+                        diffuserStats(guichet.getBranch().getId());
+                    });
         } catch (Exception e) {
             log.warn("Diffusion temps réel impossible pour le guichet {}", event.counterId(), e);
         }

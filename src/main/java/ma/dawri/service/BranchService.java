@@ -2,6 +2,7 @@ package ma.dawri.service;
 
 import ma.dawri.dto.BranchResponse;
 import ma.dawri.dto.DisplayMessage;
+import ma.dawri.dto.QrResponse;
 
 import java.util.List;
 
@@ -15,4 +16,7 @@ public interface BranchService {
 
     /** Les derniers appels de l'agence, du plus récent au plus ancien (écran de la salle). */
     List<DisplayMessage> recentCalls(Long branchId);
+
+    /** Le QR code signé de l'agence, à imprimer et afficher à l'entrée. */
+    QrResponse qrCode(Long branchId);
 }

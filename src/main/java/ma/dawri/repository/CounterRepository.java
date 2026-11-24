@@ -24,6 +24,9 @@ public interface CounterRepository extends JpaRepository<Counter, Long> {
     @Query("SELECT c FROM Counter c WHERE c.id = :id")
     Optional<Counter> findByIdForUpdate(@Param("id") Long id);
 
+    /** Nombre de guichets d'une agence dans cet état (ex. guichets ouverts). */
+    long countByBranchIdAndStatus(Long branchId, CounterStatus status);
+
     /** Nombre de guichets dans cet état qui traitent ce service (ex. guichets OUVERTS pour l'estimation). */
     @Query("SELECT COUNT(c) FROM Counter c JOIN c.services s WHERE s.id = :serviceTypeId AND c.status = :status")
     long countByServiceAndStatus(@Param("serviceTypeId") Long serviceTypeId,
