@@ -42,3 +42,6 @@ logs/
 ### Système ###
 .DS_Store
 Thumbs.db
+
+### Outils de design (dossier de travail local) ###
+.taste-skill/

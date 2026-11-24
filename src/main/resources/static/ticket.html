@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <title>Dawri — votre ticket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/dawri.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="index.html">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <path fill="#1d5fd6" d="M6 5h22a3 3 0 0 1 3 3v6a3 3 0 0 0 0 6v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 0 0-6V8a3 3 0 0 1 3-3Z"/>
+        <path fill="#fff" d="M11 11h7.5a6 6 0 0 1 0 12H11Zm3.2 3.2v5.6h4.2a2.8 2.8 0 0 0 0-5.6Z"/>
+      </svg>
+      Dawri
+    </a>
+    <button class="langue" type="button">عربي</button>
+  </header>
+
+  <main class="page">
+    <p class="notice" id="erreur" role="alert" hidden></p>
+
+    <div class="grille-ticket" id="contenu">
+      <!-- Le ticket : l'objet que le citoyen tient dans la main, dans la couleur de son service -->
+      <section class="ticket charge" id="ticket" data-etat="WAITING" aria-live="polite">
+        <div class="entete">
+          <p class="service-nom" id="service-nom">Service</p>
+          <span class="pill" id="pill-prio" hidden data-i18n="ticket.prioritaire">Prioritaire</span>
+        </div>
+
+        <h1><span class="sr-only" data-i18n="mon.ticket">Votre ticket</span> <bdi id="numero">A000</bdi></h1>
+
+        <!-- En attente -->
+        <div id="bloc-attente">
+          <div class="chiffres-ticket">
+            <div>
+              <p class="lib" data-i18n="ticket.position">Position</p>
+              <p class="val" id="position">0</p>
+              <p class="sous-val" id="position-lib"></p>
+            </div>
+            <div>
+              <p class="lib" data-i18n="ticket.attente">Attente estimée</p>
+              <p class="val texte" id="attente">—</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="file" id="bloc-file">
+          <p class="lib" data-i18n="ticket.file">Votre place dans la file</p>
+          <div class="points" id="points" aria-hidden="true"></div>
+        </div>
+
+        <!-- Appelé -->
+        <div class="appel" id="bloc-appel" hidden>
+          <p class="grand" data-i18n="ticket.appel.titre">C'est votre tour</p>
+          <p class="guichet"><span data-i18n="ticket.appel.guichet">Présentez-vous au guichet</span> <strong id="guichet">—</strong></p>
+        </div>
+
+        <!-- Terminé -->
+        <div class="fin" id="bloc-fin" hidden>
+          <p class="grand" id="fin-titre"></p>
+          <p id="fin-texte"></p>
+          <p><a href="index.html" data-i18n="ticket.nouveau">Prendre un nouveau ticket</a></p>
+        </div>
+      </section>
+
+      <aside class="carte details" aria-labelledby="titre-details">
+        <h2 id="titre-details" data-i18n="ticket.details">Détails</h2>
+        <dl>
+          <div class="ligne"><dt data-i18n="ticket.agence">Agence</dt><dd id="d-agence">—</dd></div>
+          <div class="ligne"><dt data-i18n="ticket.service">Service</dt><dd id="d-service">—</dd></div>
+          <div class="ligne"><dt data-i18n="ticket.pris">Pris à</dt><dd id="d-pris">—</dd></div>
+          <div class="ligne"><dt data-i18n="ticket.priorite">Priorité</dt><dd id="d-prio">—</dd></div>
+        </dl>
+        <button class="lien-annuler" type="button" id="annuler" hidden data-i18n="ticket.annuler">Annuler mon ticket</button>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="pied">
+    <span></span>
+    <span class="direct coupe" id="direct" data-i18n="pied.coupe">Reconnexion…</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <script src="js/commun.js"></script>
+  <script>
+    const jeton = new URLSearchParams(location.search).get('t') || (Dawri.memoire.lire() || {}).token;
+    const $ = id => document.getElementById(id);
+    const MAX_POINTS = 24;
+    let ticket = null;
+    let connecte = false;
+    let dejaAppele = false;
+
+    const FINS = {
+      SERVED: ['ticket.servi.titre', 'ticket.servi.texte'],
+      NO_SHOW: ['ticket.absent.titre', 'ticket.absent.texte'],
+      CANCELLED: ['ticket.annule.titre', 'ticket.annule.texte'],
+      EXPIRED: ['ticket.expire.titre', 'ticket.expire.texte']
+    };
+
+    function prefixe(numero) { return (numero || 'A').replace(/[0-9]/g, '') || 'A'; }
+
+    function afficher() {
+      if (!ticket) return;
+      const carte = $('ticket');
+      carte.classList.remove('charge');
+      carte.dataset.etat = ticket.status;
+      Dawri.appliquerTeinte(document.body, prefixe(ticket.number));
+
+      $('numero').textContent = ticket.number;
+      $('service-nom').textContent = Dawri.nom(ticket.serviceName);
+      $('pill-prio').hidden = ticket.priority !== 'PRIORITAIRE';
+      $('pill-prio').className = 'pill ouverte';
+
+      const attend = ticket.status === 'WAITING';
+      const appele = ticket.status === 'CALLED';
+      $('bloc-attente').hidden = !attend;
+      $('bloc-file').hidden = !attend;
+      $('bloc-appel').hidden = !appele;
+      $('bloc-fin').hidden = attend || appele;
+      $('annuler').hidden = !attend;
+
+      if (attend) {
+        const n = ticket.position ?? 0;
+        $('position').textContent = n;
+        $('position-lib').textContent =
+          Dawri.t(n === 0 ? 'ticket.devant0' : n === 1 ? 'ticket.devant1' : 'ticket.devant');
+        $('attente').textContent = Dawri.libelleAttente(ticket.estimatedWaitSeconds);
+        dessinerFile(n);
+        document.title = `${ticket.number} · ${Dawri.t('ticket.titre.page')}`;
+      } else if (appele) {
+        $('guichet').textContent = ticket.counterNumber ?? '—';
+        document.title = Dawri.t('appel.titre.onglet', { g: ticket.counterNumber });
+        if (!dejaAppele) {
+          dejaAppele = true;
+          if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+        }
+      } else {
+        const [titre, texte] = FINS[ticket.status] || FINS.CANCELLED;
+        $('fin-titre').textContent = Dawri.t(titre);
+        $('fin-texte').textContent = Dawri.t(texte);
+        document.title = Dawri.t('ticket.titre.page');
+        Dawri.memoire.effacer();
+      }
+
+      $('d-agence').textContent = Dawri.nom(ticket.branchName);
+      $('d-service').textContent = Dawri.nom(ticket.serviceName);
+      $('d-pris').textContent = Dawri.heure(ticket.createdAt);
+      $('d-prio').textContent = Dawri.t(ticket.priority === 'PRIORITAIRE' ? 'ticket.prioritaire' : 'ticket.normal');
+    }
+
+    /** Un point par personne devant vous ; quand la file avance, le premier point disparaît. */
+    function dessinerFile(devant) {
+      const zone = $('points');
+      const affiches = Math.min(devant, MAX_POINTS);
+      const actuels = zone.querySelectorAll('.p:not(.sort)');
+      if (actuels.length > affiches && actuels.length > 0) {
+        // La file a avancé : on fait sortir les premiers points, puis on redessine
+        Array.from(actuels).slice(0, actuels.length - affiches).forEach(p => p.classList.add('sort'));
+        setTimeout(() => remplir(zone, devant, affiches), 360);
+      } else {
+        remplir(zone, devant, affiches);
+      }
+    }
+    function remplir(zone, devant, affiches) {
+      const elements = [];
+      for (let i = 0; i < affiches; i++) {
+        const p = document.createElement('span');
+        p.className = 'p';
+        elements.push(p);
+      }
+      if (devant > MAX_POINTS) {
+        const plus = document.createElement('span');
+        plus.className = 'plus';
+        plus.textContent = `+${devant - MAX_POINTS}`;
+        elements.push(plus);
+      }
+      const vous = document.createElement('span');
+      vous.className = 'vous';
+      vous.textContent = Dawri.t('ticket.vous');
+      elements.push(vous);
+      zone.replaceChildren(...elements);
+    }
+
+    function etatConnexion(ok) {
+      connecte = ok;
+      const d = $('direct');
+      d.classList.toggle('coupe', !ok);
+      d.textContent = Dawri.t(ok ? 'pied.direct' : 'pied.coupe');
+    }
+
+    function erreur(message) {
+      $('erreur').textContent = message;
+      $('erreur').hidden = false;
+      $('contenu').hidden = true;
+    }
+
+    async function charger() {
+      if (!jeton) { erreur(Dawri.t('ticket.introuvable')); return false; }
+      try {
+        ticket = await Dawri.api(`/api/tickets/${encodeURIComponent(jeton)}`);
+        afficher();
+        return true;
+      } catch (e) {
+        erreur(e.status === 404 ? Dawri.t('ticket.introuvable') : (e.message || Dawri.t('erreur.reseau')));
+        return false;
+      }
+    }
+
+    $('annuler').addEventListener('click', async () => {
+      if (!confirm(Dawri.t('ticket.annuler.confirm', { n: ticket.number }))) return;
+      try {
+        ticket = await Dawri.api(`/api/tickets/${encodeURIComponent(jeton)}`, { method: 'DELETE' });
+        afficher();
+      } catch (e) {
+        $('erreur').textContent = e.message || Dawri.t('erreur.reseau');
+        $('erreur').hidden = false;
+      }
+    });
+
+    document.querySelector('.langue').addEventListener('click', () =>
+      Dawri.changerLangue(() => { afficher(); etatConnexion(connecte); }));
+
+    Dawri.appliquerLangue();
+    charger().then(ok => {
+      if (!ok || !window.StompJs) return;
+      Dawri.connecter(client => {
+        client.subscribe(`/topic/ticket/${jeton}`, message => {
+          ticket = JSON.parse(message.body);
+          afficher();
+        });
+        // À la reconnexion, on relit l'état : des messages ont pu être manqués pendant la coupure
+        charger();
+      }, etatConnexion);
+    });
+  </script>
+</body>
+</html>
