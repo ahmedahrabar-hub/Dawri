@@ -10,11 +10,13 @@ import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketStatus;
 import ma.dawri.event.CounterEvent;
 import ma.dawri.event.TicketEvent;
+import ma.dawri.event.TurnApproachingEvent;
 import ma.dawri.event.TicketEvent.Type;
 import ma.dawri.mapper.TicketMapper;
 import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,6 +25,8 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Diffuse en temps réel (WebSocket/STOMP) chaque changement de ticket.
@@ -42,6 +46,10 @@ public class QueueBroadcastService {
     private final TicketMapper ticketMapper;
     private final WaitTimeService waitTimeService;
     private final SimpMessagingTemplate messaging;
+    private final ApplicationEventPublisher events;
+
+    /** Tickets déjà prévenus que leur tour approche (en mémoire : au pire, un doublon après un redémarrage). */
+    private final Set<Long> alertesEnvoyees = ConcurrentHashMap.newKeySet();
 
     /**
      * La transaction d'origine est terminée : on en ouvre une nouvelle, en lecture seule,
@@ -106,7 +114,7 @@ public class QueueBroadcastService {
      */
     private void diffuserFile(ServiceType service) {
         List<Ticket> enAttente = ticketRepository
-                .findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(service.getId(), TicketStatus.WAITING);
+                .findByServiceTypeIdAndStatusOrderByQueueRankAscIdAsc(service.getId(), TicketStatus.WAITING);
         // Une position de plus que la file : la dernière estimation est celle d'un ticket pris maintenant
         List<WaitEstimate> estimations = waitTimeService.estimerFile(service, enAttente.size() + 1);
 
@@ -117,6 +125,11 @@ public class QueueBroadcastService {
             Ticket t = enAttente.get(position);
             messaging.convertAndSend("/topic/ticket/" + t.getAccessToken(),
                     ticketMapper.toResponse(t, position, estimations.get(position)));
+
+            // « Votre tour approche » : une seule fois par ticket (la notification push est la partie d'Adnan)
+            if (position <= TurnApproachingEvent.SEUIL && alertesEnvoyees.add(t.getId())) {
+                events.publishEvent(new TurnApproachingEvent(t.getId(), position));
+            }
         }
     }
 
@@ -129,7 +142,7 @@ public class QueueBroadcastService {
         ServiceType service = serviceTypeRepository.findById(serviceTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Service introuvable"));
         List<Ticket> enAttente = ticketRepository
-                .findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(serviceTypeId, TicketStatus.WAITING);
+                .findByServiceTypeIdAndStatusOrderByQueueRankAscIdAsc(serviceTypeId, TicketStatus.WAITING);
         return construireInstantane(service, enAttente, waitTimeService.estimerFile(service, enAttente.size() + 1));
     }
 

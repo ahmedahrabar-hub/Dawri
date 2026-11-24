@@ -20,6 +20,7 @@ import lombok.NoArgsConstructor;
 import ma.dawri.exception.BusinessRuleException;
 import ma.dawri.exception.InvalidTicketTransitionException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -33,13 +34,21 @@ import java.util.Arrays;
 @Table(name = "ticket",
         uniqueConstraints = @UniqueConstraint(
                 columnNames = {"service_type_id", "ticket_date", "number"}),
-        indexes = @Index(name = "idx_ticket_file",
-                columnList = "service_type_id, status, priority_weight, created_at"))
+        indexes = @Index(name = "idx_ticket_rang",
+                columnList = "service_type_id, status, queue_rank"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Ticket {
 
     private static final ZoneId FUSEAU = ZoneId.of("Africa/Casablanca");
+
+    /**
+     * Vieillissement de la priorité : chaque point de priorité vaut 20 minutes d'avance.
+     * Un prioritaire passe devant un ticket normal arrivé moins de 20 minutes avant lui,
+     * mais un ticket normal qui attend depuis plus de 20 minutes de plus finit par passer :
+     * personne n'attend indéfiniment derrière une suite de prioritaires.
+     */
+    public static final Duration AVANCE_PAR_POINT = Duration.ofMinutes(20);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -74,6 +83,14 @@ public class Ticket {
 
     @Column(nullable = false)
     private Instant createdAt;
+
+    /**
+     * Rang dans la file : l'heure d'arrivée avancée de 20 minutes par point de priorité.
+     * La file est servie par rang croissant (le plus petit d'abord).
+     * Nullable en base uniquement pour les tickets créés avant cette colonne (rattrapés au démarrage).
+     */
+    @Column(name = "queue_rank")
+    private Instant queueRank;
 
     private Instant calledAt;
 
@@ -111,6 +128,16 @@ public class Ticket {
             createdAt = Instant.now();
         }
         ticketDate = LocalDate.ofInstant(createdAt, FUSEAU);
+        queueRank = rangDansLaFile(createdAt, priorityWeight);
+    }
+
+    /**
+     * Le score de vieillissement « poids + minutes d'attente ÷ 20 » donne le même ordre à tout instant
+     * que ce rang : la différence de score entre deux tickets ne dépend pas de l'heure actuelle.
+     * On peut donc calculer le rang une seule fois, à la création, et l'indexer.
+     */
+    public static Instant rangDansLaFile(Instant arrivee, int poidsPriorite) {
+        return arrivee.minus(AVANCE_PAR_POINT.multipliedBy(poidsPriorite));
     }
 
     // ---------------- Machine à états ----------------
