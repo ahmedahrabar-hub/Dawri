@@ -2,7 +2,12 @@ package ma.dawri.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CounterResponse;
+import ma.dawri.mapper.TicketMapper;
+
+import java.util.List;
+import java.util.Optional;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.TicketStatus;
 import ma.dawri.event.CounterEvent;
@@ -28,6 +33,7 @@ public class CounterServiceImpl implements CounterService {
     private final CounterRepository counterRepository;
     private final TicketRepository ticketRepository;
     private final CounterMapper counterMapper;
+    private final TicketMapper ticketMapper;
 
     /** L'état du guichet change le nombre de guichets ouverts, donc l'attente estimée : on le diffuse. */
     private final ApplicationEventPublisher events;
@@ -62,6 +68,24 @@ public class CounterServiceImpl implements CounterService {
         log.info("Guichet {} fermé", counter.getNumber());
         events.publishEvent(new CounterEvent(counter.getId()));
         return counterMapper.toResponse(counter);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CounterResponse> listByBranch(Long branchId) {
+        return counterRepository.findByBranchIdOrderByNumberAsc(branchId).stream()
+                .map(counterMapper::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AgentTicketResponse> currentTicket(Long counterId) {
+        if (!counterRepository.existsById(counterId)) {
+            throw new ResourceNotFoundException("Guichet introuvable");
+        }
+        return ticketRepository.findFirstByCounterIdAndStatus(counterId, TicketStatus.CALLED)
+                .map(ticketMapper::toAgentResponse);
     }
 
     private Counter trouver(Long counterId) {

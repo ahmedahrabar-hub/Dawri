@@ -86,6 +86,12 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     List<Ticket> findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(
             Long serviceTypeId, TicketStatus status);
 
+    /** Le ticket d'un guichet dans un état donné (ex. le ticket CALLED en cours). */
+    Optional<Ticket> findFirstByCounterIdAndStatus(Long counterId, TicketStatus status);
+
+    /** Les derniers appels d'une agence, du plus récent au plus ancien (écran de la salle). */
+    List<Ticket> findTop6ByServiceTypeBranchIdAndCalledAtIsNotNullOrderByCalledAtDesc(Long branchId);
+
     /** Nombre de tickets d'un service dans un état donné (ex. combien attendent). */
     long countByServiceTypeIdAndStatus(Long serviceTypeId, TicketStatus status);
 
