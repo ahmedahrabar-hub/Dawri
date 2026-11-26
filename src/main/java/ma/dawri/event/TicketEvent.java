@@ -8,7 +8,7 @@ package ma.dawri.event;
  */
 public record TicketEvent(Long ticketId, Type type, Long ancienServiceTypeId) {
 
-    public enum Type { CREATED, CALLED, RECALLED, SERVED, NO_SHOW, CANCELLED, TRANSFERRED }
+    public enum Type { CREATED, CALLED, RECALLED, SERVED, NO_SHOW, CANCELLED, TRANSFERRED, EXPIRED }
 
     public static TicketEvent of(Long ticketId, Type type) {
         return new TicketEvent(ticketId, type, null);

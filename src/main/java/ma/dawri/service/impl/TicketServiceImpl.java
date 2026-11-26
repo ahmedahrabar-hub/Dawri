@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -220,6 +221,47 @@ public class TicketServiceImpl implements TicketService {
         return ticketMapper.toAgentResponse(ticket);
     }
 
+    // ---------------- Tâches planifiées ----------------
+
+    @Override
+    @Transactional
+    public int marquerAbsencesAutomatiques(Instant limite) {
+        int absents = 0;
+        for (Ticket candidat : ticketRepository.findByStatusAndCalledAtBefore(TicketStatus.CALLED, limite)) {
+            // On reverrouille et on revérifie : l'agent a pu servir ou rappeler entre-temps
+            Ticket ticket = ticketRepository.findByIdForUpdate(candidat.getId()).orElse(null);
+            if (ticket == null || ticket.getStatus() != TicketStatus.CALLED || !ticket.getCalledAt().isBefore(limite)) {
+                continue;
+            }
+            ticket.markNoShow();
+            events.publishEvent(TicketEvent.of(ticket.getId(), Type.NO_SHOW));
+            log.info("Ticket {} marqué absent automatiquement (appelé à {}, sans réponse)",
+                    ticket.getNumber(), ticket.getCalledAt());
+            absents++;
+        }
+        return absents;
+    }
+
+    @Override
+    @Transactional
+    public int cloturerJournee(Long branchId, LocalDate jusquAu) {
+        int expires = 0;
+        for (Ticket candidat : ticketRepository.findByServiceTypeBranchIdAndStatusAndTicketDateLessThanEqual(
+                branchId, TicketStatus.WAITING, jusquAu)) {
+            Ticket ticket = ticketRepository.findByIdForUpdate(candidat.getId()).orElse(null);
+            if (ticket == null || ticket.getStatus() != TicketStatus.WAITING) {
+                continue;   // appelé pendant la clôture : on le laisse suivre son cours
+            }
+            ticket.expire();
+            events.publishEvent(TicketEvent.of(ticket.getId(), Type.EXPIRED));
+            expires++;
+        }
+        if (expires > 0) {
+            log.info("Clôture de l'agence {} jusqu'au {} : {} ticket(s) expiré(s)", branchId, jusquAu, expires);
+        }
+        return expires;
+    }
+
     // ---------------- Méthodes privées ----------------
 
     private void verifierPriseDeTicketPossible(ServiceType service) {
@@ -251,8 +293,8 @@ public class TicketServiceImpl implements TicketService {
         }
         long devant = ticketRepository.countAhead(
                 ticket.getServiceType().getId(),
-                ticket.getPriorityWeight(),
-                ticket.getCreatedAt(),
+                ticket.getQueueRank(),
+                ticket.getId(),
                 TicketStatus.WAITING);
         return (int) devant;
     }

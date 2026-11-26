@@ -5,6 +5,7 @@ import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -46,20 +47,19 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
                                 @Param("jour") LocalDate jour);
 
     /**
-     * Nombre de tickets en attente qui passeront AVANT ce ticket,
-     * dans le même ordre que « appeler le suivant » :
-     * priorité la plus forte d'abord, puis le plus ancien.
+     * Nombre de tickets en attente qui passeront AVANT ce ticket, dans le même ordre que
+     * « appeler le suivant » : rang croissant (arrivée avancée de 20 min par point de priorité),
+     * puis identifiant croissant en cas d'égalité parfaite.
      */
     @Query("""
             SELECT COUNT(t) FROM Ticket t
             WHERE t.serviceType.id = :serviceTypeId
               AND t.status = :waiting
-              AND (t.priorityWeight > :poids
-                   OR (t.priorityWeight = :poids AND t.createdAt < :createdAt))
+              AND (t.queueRank < :rang OR (t.queueRank = :rang AND t.id < :id))
             """)
     long countAhead(@Param("serviceTypeId") Long serviceTypeId,
-                    @Param("poids") int poids,
-                    @Param("createdAt") Instant createdAt,
+                    @Param("rang") Instant rang,
+                    @Param("id") Long id,
                     @Param("waiting") TicketStatus waiting);
 
     /**
@@ -73,7 +73,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             SELECT * FROM ticket
             WHERE service_type_id IN (:serviceIds)
               AND status = 'WAITING'
-            ORDER BY priority_weight DESC, created_at ASC
+            ORDER BY queue_rank ASC, id ASC
             LIMIT 1
             FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
@@ -81,10 +81,25 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     /**
      * Tickets d'un service dans un état donné, dans l'ordre d'appel
-     * (priorité la plus forte, puis le plus ancien) : l'indice dans la liste = la position.
+     * (rang croissant, puis identifiant) : l'indice dans la liste = la position.
      */
-    List<Ticket> findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(
-            Long serviceTypeId, TicketStatus status);
+    List<Ticket> findByServiceTypeIdAndStatusOrderByQueueRankAscIdAsc(Long serviceTypeId, TicketStatus status);
+
+    /** Tickets appelés avant cette heure et toujours en attente du citoyen (absences automatiques). */
+    List<Ticket> findByStatusAndCalledAtBefore(TicketStatus status, Instant limite);
+
+    /** Tickets d'une agence encore dans cet état, pris jusqu'à ce jour inclus (clôture de la journée). */
+    List<Ticket> findByServiceTypeBranchIdAndStatusAndTicketDateLessThanEqual(
+            Long branchId, TicketStatus status, LocalDate jour);
+
+    /** Rattrapage des tickets créés avant la colonne queue_rank (même formule que Ticket.rangDansLaFile). */
+    @Modifying
+    @Query(value = """
+            UPDATE ticket
+            SET queue_rank = DATE_SUB(created_at, INTERVAL priority_weight * 20 MINUTE)
+            WHERE queue_rank IS NULL
+            """, nativeQuery = true)
+    int rattraperRangs();
 
     /** Le ticket d'un guichet dans un état donné (ex. le ticket CALLED en cours). */
     Optional<Ticket> findFirstByCounterIdAndStatus(Long counterId, TicketStatus status);

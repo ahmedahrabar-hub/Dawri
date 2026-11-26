@@ -5,6 +5,9 @@ import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.dto.TransferRequest;
 
+import java.time.Instant;
+import java.time.LocalDate;
+
 /**
  * Opérations sur les tickets : celles du citoyen (prendre, consulter, annuler)
  * et celles de l'agent (appeler le suivant, servir, absent, rappel, transfert).
@@ -45,4 +48,22 @@ public interface TicketService {
 
     /** Renvoie le ticket en attente dans un autre service de la même agence, sans perdre sa place. */
     AgentTicketResponse transfer(Long ticketId, TransferRequest request);
+
+    // ---------------- Tâches planifiées ----------------
+
+    /**
+     * Absences automatiques : chaque ticket appelé avant {@code limite} et resté sans réponse passe à NO_SHOW,
+     * ce qui libère son guichet. Un rappel remet le délai à zéro.
+     *
+     * @return le nombre de tickets marqués absents
+     */
+    int marquerAbsencesAutomatiques(Instant limite);
+
+    /**
+     * Clôture de la journée : les tickets d'une agence encore en attente, pris jusqu'au jour {@code jusquAu} inclus,
+     * passent à EXPIRED (ils ne seront jamais appelés).
+     *
+     * @return le nombre de tickets expirés
+     */
+    int cloturerJournee(Long branchId, LocalDate jusquAu);
 }

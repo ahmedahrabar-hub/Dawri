@@ -10,6 +10,7 @@ import ma.dawri.repository.BranchRepository;
 import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.OrganizationRepository;
 import ma.dawri.repository.ServiceTypeRepository;
+import ma.dawri.repository.TicketRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +31,17 @@ public class DataInitializer implements CommandLineRunner {
     private final BranchRepository branchRepository;
     private final ServiceTypeRepository serviceTypeRepository;
     private final CounterRepository counterRepository;
+    private final TicketRepository ticketRepository;
 
     @Override
     @Transactional
     public void run(String... args) {
+        // Tickets créés avant l'ajout du vieillissement : on leur calcule leur rang dans la file
+        int rattrapes = ticketRepository.rattraperRangs();
+        if (rattrapes > 0) {
+            log.info("Rang dans la file calculé pour {} ticket(s) existant(s)", rattrapes);
+        }
+
         if (organizationRepository.count() > 0) {
             log.info("Données de démo déjà présentes : rien à insérer");
             return;

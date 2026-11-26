@@ -165,12 +165,11 @@
       if (premier) $('vers').value = premier.value;
     }
 
-    /** Les files des services du guichet, fusionnées dans l'ordre d'appel : priorité, puis ancienneté. */
+    /** Les files des services du guichet, fusionnées dans l'ordre d'appel du serveur. */
     function afficherFile() {
       const tickets = Object.values(files).flatMap(q => q.waiting);
-      tickets.sort((a, b) =>
-        (b.priority === 'PRIORITAIRE') - (a.priority === 'PRIORITAIRE') ||
-        new Date(a.createdAt) - new Date(b.createdAt));
+      // Même ordre que le serveur : rang croissant (vieillissement de la priorité compris), puis identifiant
+      tickets.sort((a, b) => new Date(a.queueRank) - new Date(b.queueRank) || a.id - b.id);
       $('compte-attente').textContent = tickets.length;
       $('compte-lib').textContent = tickets.length === 1
         ? 'personne en attente pour vos services' : 'personnes en attente pour vos services';
