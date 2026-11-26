@@ -17,6 +17,8 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import ma.dawri.exception.BusinessRuleException;
+import ma.dawri.exception.InvalidTicketTransitionException;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -168,10 +170,10 @@ public class Ticket {
     public void noter(int note) {
         verifierStatut("noter", TicketStatus.SERVED);
         if (note < 1 || note > 5) {
-            throw new IllegalArgumentException("La note doit être comprise entre 1 et 5");
+            throw new BusinessRuleException("La note doit être comprise entre 1 et 5");
         }
         if (rating != null) {
-            throw new IllegalStateException("Ce ticket a déjà été noté");
+            throw new BusinessRuleException("Ce ticket a déjà été noté");
         }
         this.rating = note;
     }
@@ -191,8 +193,7 @@ public class Ticket {
     /** Vérifie que le statut actuel fait partie des statuts autorisés pour l'action. */
     private void verifierStatut(String action, TicketStatus... autorises) {
         if (!Arrays.asList(autorises).contains(status)) {
-            throw new IllegalStateException(
-                    "Impossible de " + action + " le ticket " + number + " : il est " + status);
+            throw new InvalidTicketTransitionException(action, number, status);
         }
     }
 }

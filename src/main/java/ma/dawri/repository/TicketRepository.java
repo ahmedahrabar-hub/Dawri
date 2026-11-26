@@ -1,20 +1,30 @@
 package ma.dawri.repository;
 
+import jakarta.persistence.LockModeType;
 import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Collection;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Optional;
 
 /**
  * Accès aux tickets, dont la requête « appeler le suivant » (SKIP LOCKED).
  */
 public interface TicketRepository extends JpaRepository<Ticket, Long> {
+
+    /**
+     * Charge un ticket en verrouillant sa ligne jusqu'au commit :
+     * deux actions simultanées sur le même ticket (ex. deux clics sur « Servi ») passent l'une après l'autre.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.id = :id")
+    Optional<Ticket> findByIdForUpdate(@Param("id") Long id);
 
     /** Retrouve un ticket grâce au lien secret du citoyen. */
     Optional<Ticket> findByAccessToken(String accessToken);
@@ -38,6 +48,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
                     @Param("poids") int poids,
                     @Param("createdAt") Instant createdAt,
                     @Param("waiting") TicketStatus waiting);
+
     /**
      * Prochain ticket à appeler parmi les services du guichet.
      * FOR UPDATE verrouille la ligne trouvée jusqu'au commit ;

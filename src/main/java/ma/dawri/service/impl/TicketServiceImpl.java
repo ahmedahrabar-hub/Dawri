@@ -5,23 +5,24 @@ import lombok.extern.slf4j.Slf4j;
 import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
+import ma.dawri.dto.TransferRequest;
 import ma.dawri.entity.Branch;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.ServiceType;
 import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketSource;
 import ma.dawri.entity.TicketStatus;
+import ma.dawri.exception.BusinessRuleException;
 import ma.dawri.exception.EmptyQueueException;
+import ma.dawri.exception.ResourceNotFoundException;
 import ma.dawri.mapper.TicketMapper;
 import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.TicketService;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.time.LocalDate;
@@ -29,7 +30,13 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
 
+/**
+ * Logique métier des tickets.
+ * Le service ne parle jamais de HTTP : il lève des exceptions métier
+ * (ResourceNotFoundException, BusinessRuleException...) que GlobalExceptionHandler traduit en codes HTTP.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -47,13 +54,14 @@ public class TicketServiceImpl implements TicketService {
     @Value("${dawri.controle-horaires:true}")
     private boolean controleHoraires;
 
+    // ---------------- Citoyen ----------------
+
     @Override
     @Transactional
     public TicketResponse create(CreateTicketRequest request) {
         // 1. Verrouiller le service : les numérotations de ce service passent une par une
         ServiceType service = serviceTypeRepository.findByIdForUpdate(request.serviceTypeId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Service introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Service introuvable"));
 
         // 2. Règles métier : service actif, agence active et ouverte
         verifierPriseDeTicketPossible(service);
@@ -85,11 +93,7 @@ public class TicketServiceImpl implements TicketService {
     @Transactional
     public TicketResponse cancel(String accessToken) {
         Ticket ticket = trouverParJeton(accessToken);
-        try {
-            ticket.cancel();   // la règle WAITING → CANCELLED est dans l'entité
-        } catch (IllegalStateException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        }
+        ticket.cancel();   // la règle WAITING → CANCELLED est dans l'entité
         log.info("Ticket {} annulé", ticket.getNumber());
         return ticketMapper.toResponse(ticket, null);
     }
@@ -101,18 +105,16 @@ public class TicketServiceImpl implements TicketService {
     public AgentTicketResponse callNext(Long counterId) {
         // 1. Verrouiller le guichet : un double-clic du même agent passe en deux temps
         Counter counter = counterRepository.findByIdForUpdate(counterId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Guichet introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Guichet introuvable"));
 
         // 2. Règles métier : guichet ouvert, et ticket précédent terminé
         if (!counter.getStatus().peutAppeler()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+            throw new BusinessRuleException(
                     "Le guichet " + counter.getNumber() + " n'est pas ouvert (" + counter.getStatus() + ")");
         }
         if (ticketRepository.existsByCounterIdAndStatus(counterId, TicketStatus.CALLED)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Le guichet " + counter.getNumber()
-                            + " a déjà un ticket appelé : terminez-le avant d'appeler le suivant");
+            throw new BusinessRuleException("Le guichet " + counter.getNumber()
+                    + " a déjà un ticket appelé : terminez-le avant d'appeler le suivant");
         }
 
         // 3. Services traités par ce guichet
@@ -135,24 +137,86 @@ public class TicketServiceImpl implements TicketService {
         return ticketMapper.toAgentResponse(ticket);
     }
 
+    @Override
+    @Transactional
+    public AgentTicketResponse serve(Long ticketId) {
+        Ticket ticket = trouverPourAgent(ticketId);
+        ticket.serve();   // CALLED → SERVED
+
+        // La durée réelle du passage fait évoluer la moyenne du service (EWMA, valeurs aberrantes ignorées)
+        Long duree = ticket.dureeServiceSecondes();
+        if (duree != null) {
+            ticket.getServiceType().updateAverage(duree);
+        }
+
+        log.info("Ticket {} servi en {} s", ticket.getNumber(), duree);
+        return ticketMapper.toAgentResponse(ticket);
+    }
+
+    @Override
+    @Transactional
+    public AgentTicketResponse markNoShow(Long ticketId) {
+        Ticket ticket = trouverPourAgent(ticketId);
+        ticket.markNoShow();   // CALLED → NO_SHOW (ne compte pas dans la durée moyenne)
+        log.info("Ticket {} marqué absent", ticket.getNumber());
+        return ticketMapper.toAgentResponse(ticket);
+    }
+
+    @Override
+    @Transactional
+    public AgentTicketResponse recall(Long ticketId) {
+        Ticket ticket = trouverPourAgent(ticketId);
+        ticket.recall();   // reste CALLED, calledAt remis à maintenant
+        log.info("Ticket {} rappelé", ticket.getNumber());
+        return ticketMapper.toAgentResponse(ticket);
+    }
+
+    @Override
+    @Transactional
+    public AgentTicketResponse transfer(Long ticketId, TransferRequest request) {
+        Ticket ticket = trouverPourAgent(ticketId);
+        ServiceType destination = serviceTypeRepository.findById(request.serviceTypeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Service de destination introuvable"));
+
+        ServiceType actuel = ticket.getServiceType();
+        if (Objects.equals(actuel.getId(), destination.getId())) {
+            throw new BusinessRuleException("Le ticket " + ticket.getNumber() + " est déjà dans ce service");
+        }
+        if (!Objects.equals(actuel.getBranch().getId(), destination.getBranch().getId())) {
+            throw new BusinessRuleException("Transfert impossible vers un service d'une autre agence");
+        }
+        if (!destination.isActive()) {
+            throw new BusinessRuleException("Le service « " + destination.getName() + " » n'est pas disponible");
+        }
+
+        ticket.transferTo(destination);   // → WAITING dans le nouveau service, createdAt conservé
+        log.info("Ticket {} transféré de « {} » vers « {} »",
+                ticket.getNumber(), actuel.getName(), destination.getName());
+        return ticketMapper.toAgentResponse(ticket);
+    }
+
     // ---------------- Méthodes privées ----------------
 
     private void verifierPriseDeTicketPossible(ServiceType service) {
         Branch agence = service.getBranch();
         if (!service.isActive() || !agence.isActive()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce service n'est pas disponible");
+            throw new BusinessRuleException("Ce service n'est pas disponible");
         }
         if (controleHoraires && !agence.estOuverteA(LocalTime.now(FUSEAU))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "L'agence est fermée (horaires : " + agence.getOpeningTime()
-                            + " - " + agence.getClosingTime() + ")");
+            throw new BusinessRuleException("L'agence est fermée (horaires : " + agence.getOpeningTime()
+                    + " - " + agence.getClosingTime() + ")");
         }
     }
 
     private Ticket trouverParJeton(String accessToken) {
         return ticketRepository.findByAccessToken(accessToken)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Ticket introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket introuvable"));
+    }
+
+    /** Charge le ticket en le verrouillant : deux actions de l'agent sur le même ticket passent l'une après l'autre. */
+    private Ticket trouverPourAgent(Long ticketId) {
+        return ticketRepository.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket introuvable"));
     }
 
     /** Personnes devant ce ticket, ou null s'il n'est plus en attente. */
