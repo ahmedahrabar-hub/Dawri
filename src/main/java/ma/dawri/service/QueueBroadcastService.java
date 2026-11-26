@@ -111,13 +111,15 @@ public class QueueBroadcastService {
     private void diffuserFile(ServiceType service) {
         List<Ticket> enAttente = ticketRepository
                 .findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(service.getId(), TicketStatus.WAITING);
-        List<WaitEstimate> estimations = waitTimeService.estimerFile(service, enAttente.size());
+        // Une position de plus que la file : la dernière estimation est celle d'un ticket pris maintenant
+        List<WaitEstimate> estimations = waitTimeService.estimerFile(service, enAttente.size() + 1);
 
         messaging.convertAndSend("/topic/service/" + service.getId() + "/queue", new QueueSnapshot(
                 service.getId(),
                 service.getName(),
                 enAttente.size(),
                 waitTimeService.guichetsOuverts(service.getId()),
+                estimations.get(enAttente.size()).seconds(),
                 enAttente.stream().map(ticketMapper::toAgentResponse).toList()));
 
         for (int position = 0; position < enAttente.size(); position++) {

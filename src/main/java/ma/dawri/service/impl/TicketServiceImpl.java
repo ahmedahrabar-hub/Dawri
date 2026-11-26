@@ -75,9 +75,10 @@ public class TicketServiceImpl implements TicketService {
         // 2. Règles métier : service actif, agence active et ouverte
         verifierPriseDeTicketPossible(service);
 
-        // 3. Numéro du jour : A001, A002...
+        // 3. Numéro du jour : A001, A002... (les tickets transférés gardent leur numéro : on les compte aussi)
         LocalDate aujourdHui = LocalDate.now(FUSEAU);
-        long dejaPris = ticketRepository.countByServiceTypeIdAndTicketDate(service.getId(), aujourdHui);
+        long dejaPris = ticketRepository.countNumerosDistribues(
+                service.getBranch().getId(), service.getPrefix(), aujourdHui);
         String numero = String.format("%s%03d", service.getPrefix(), dejaPris + 1);
 
         // 4 et 5. Créer et enregistrer le ticket

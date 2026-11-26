@@ -21,6 +21,7 @@ public record TicketResponse(
         Priority priority,
         TicketSource source,
         String serviceName,
+        String branchName,
         String accessToken,
         Integer position,
         Integer estimatedWaitSeconds,

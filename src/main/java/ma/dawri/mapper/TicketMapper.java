@@ -26,6 +26,7 @@ public class TicketMapper {
                 ticket.getPriority(),
                 ticket.getSource(),
                 ticket.getServiceType().getName(),
+                ticket.getServiceType().getBranch().getName(),
                 ticket.getAccessToken(),
                 position,
                 estimation != null ? estimation.seconds() : null,

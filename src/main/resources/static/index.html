@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <title>Dawri — prendre un ticket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/dawri.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="index.html">
+      <!-- La marque : un ticket de file d'attente, encoche de chaque côté, en cobalt -->
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <path fill="#1d5fd6" d="M6 5h22a3 3 0 0 1 3 3v6a3 3 0 0 0 0 6v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 0 0-6V8a3 3 0 0 1 3-3Z"/>
+        <path fill="#fff" d="M11 11h7.5a6 6 0 0 1 0 12H11Zm3.2 3.2v5.6h4.2a2.8 2.8 0 0 0 0-5.6Z"/>
+      </svg>
+      Dawri
+    </a>
+    <button class="langue" type="button">عربي</button>
+  </header>
+
+  <main class="page" id="page">
+    <section class="tete">
+      <h1 id="agence-nom" class="charge">Annexe</h1>
+      <p class="sous">
+        <span id="agence-orga"></span>
+        <span id="agence-etat" class="pill fermee"></span>
+      </p>
+    </section>
+
+    <a class="mon-ticket" id="mon-ticket" hidden>
+      <span><span data-i18n="mon.ticket">Votre ticket</span> · <bdi class="num" id="mon-ticket-num"></bdi></span>
+      <span class="lien" data-i18n="mon.voir">Voir</span>
+    </a>
+
+    <div class="grille">
+      <div class="colonne">
+        <section class="services" aria-labelledby="titre-services">
+          <h2 id="titre-services" data-i18n="services.titre">Choisissez votre service</h2>
+          <ul class="liste-services" id="liste-services" role="radiogroup" aria-labelledby="titre-services"></ul>
+        </section>
+
+        <section class="carte journee" aria-labelledby="titre-journee">
+          <h2 id="titre-journee" data-i18n="journee.titre">Aujourd'hui à l'agence</h2>
+          <p class="resume" id="journee-resume"></p>
+          <div class="horaires" aria-hidden="true" dir="ltr">
+            <span class="piste"></span>
+            <span class="ouvert" id="journee-ouvert"></span>
+            <span class="maintenant" id="journee-maintenant"></span>
+          </div>
+          <div class="graduations" id="journee-graduations" dir="ltr"></div>
+          <div class="legende">
+            <span><i></i><span data-i18n="journee.legende.ouvert">Heures d'ouverture</span></span>
+            <span><i class="ligne-now"></i><span id="journee-now"></span></span>
+          </div>
+        </section>
+      </div>
+
+      <form class="carte formulaire" id="formulaire" novalidate>
+        <h2 data-i18n="form.titre">Votre ticket</h2>
+
+        <div class="choix sans-choix" id="choix" aria-live="polite">
+          <span class="vide" id="choix-vide" data-i18n="form.choisir">Choisissez un service</span>
+        </div>
+
+        <label class="case">
+          <input type="checkbox" id="prioritaire">
+          <span>
+            <strong data-i18n="form.prioritaire">Je suis prioritaire</strong>
+            <span data-i18n="form.prioritaire.aide">Personne âgée, femme enceinte, personne en situation de handicap</span>
+          </span>
+        </label>
+
+        <div class="champ" id="champ-tel">
+          <label for="tel" data-i18n="form.tel">Téléphone (facultatif)</label>
+          <input id="tel" type="tel" inputmode="numeric" autocomplete="tel" maxlength="14"
+                 aria-describedby="tel-aide" dir="ltr">
+          <span class="aide" id="tel-aide" data-i18n="form.tel.aide">10 chiffres, par exemple 0612345678</span>
+        </div>
+
+        <p class="notice" id="erreur" role="alert" hidden></p>
+
+        <button class="bouton" type="submit" id="bouton" disabled data-i18n="form.bouton">Prendre mon ticket</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="pied">
+    <span id="agence-adresse"></span>
+    <span class="direct coupe" id="direct" data-i18n="pied.coupe">Reconnexion…</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <script src="js/commun.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const agenceId = Number(params.get('agence')) || 1;
+    let agence = null;          // dernière réponse de /api/branches/{id}
+    let choisi = null;          // id du service choisi
+    let connecte = false;
+
+    const $ = id => document.getElementById(id);
+
+    // ---------- Affichage ----------
+    function afficherAgence() {
+      if (!agence) return;
+      document.title = Dawri.t('accueil.titre.page');
+      $('agence-nom').textContent = Dawri.nom(agence.name);
+      $('agence-nom').classList.remove('charge');
+      $('agence-orga').textContent = Dawri.nom(agence.organizationName);
+      const etat = $('agence-etat');
+      etat.className = 'pill ' + (agence.openNow ? 'ouverte' : 'fermee');
+      etat.textContent = agence.openNow
+        ? Dawri.t('agence.ouverte', { h: Dawri.hhmm(agence.closingTime) })
+        : Dawri.t('agence.fermee', { h: Dawri.hhmm(agence.openingTime) });
+      $('agence-adresse').textContent = agence.address || '';
+      afficherJournee();
+      afficherServices();
+      afficherChoix();
+    }
+
+    /** Barre de la journée : de l'heure pleine avant l'ouverture à l'heure pleine après la fermeture. */
+    function afficherJournee() {
+      const minutes = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+      const ouv = minutes(agence.openingTime);
+      const fer = minutes(agence.closingTime);
+      // Axe sur des heures paires, au moins une heure de marge de chaque côté : graduations régulières
+      const debut = Math.floor((ouv - 60) / 120) * 120;
+      const fin = Math.ceil((fer + 60) / 120) * 120;
+      const pct = m => ((m - debut) / (fin - debut)) * 100;
+
+      const ouvert = $('journee-ouvert');
+      ouvert.style.left = pct(ouv) + '%';
+      ouvert.style.width = (pct(fer) - pct(ouv)) + '%';
+
+      // Heure actuelle au Maroc
+      const maintenantTexte = new Date().toLocaleTimeString('fr-FR',
+        { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false });
+      const now = minutes(maintenantTexte);
+      const trait = $('journee-maintenant');
+      trait.hidden = now < debut || now > fin;
+      trait.style.left = pct(Math.min(Math.max(now, debut), fin)) + '%';
+      $('journee-now').textContent = Dawri.t('journee.maintenant', { h: maintenantTexte });
+
+      $('journee-resume').textContent = Dawri.t('journee.resume',
+        { a: Dawri.hhmm(agence.openingTime), b: Dawri.hhmm(agence.closingTime) });
+
+      // Graduations toutes les 2 heures, de gauche à droite quel que soit le sens de lecture
+      const graduations = [];
+      for (let m = debut; m <= fin; m += 120) graduations.push(`${String(m / 60).padStart(2, '0')}:00`);
+      $('journee-graduations').replaceChildren(...graduations.map(g => {
+        const s = document.createElement('span'); s.textContent = g; return s;
+      }));
+    }
+
+    function texteGuichets(n) {
+      if (n === 0) return Dawri.t('services.aucun');
+      if (n === 1) return Dawri.t('services.guichet');
+      return Dawri.t('services.guichets', { n });
+    }
+
+    function afficherServices() {
+      const liste = $('liste-services');
+      liste.replaceChildren(...agence.services.map(s => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <label class="service">
+            <input type="radio" name="service" value="${s.id}" ${s.id === choisi ? 'checked' : ''}>
+            <span class="coche" aria-hidden="true"></span>
+            <span class="lettre" aria-hidden="true">${s.prefix}</span>
+            <span class="nom"></span>
+            <span class="chiffres">
+              <span class="attente-val"></span>
+              <span class="duree"></span>
+              <span class="attente-lib"></span>
+              <span class="guichets"></span>
+            </span>
+          </label>`;
+        const label = li.querySelector('.service');
+        Dawri.appliquerTeinte(label, s.prefix);
+        li.querySelector('.nom').textContent = Dawri.nom(s.name);
+        li.querySelector('.attente-val').textContent = s.waiting;
+        li.querySelector('.attente-lib').textContent =
+          Dawri.t(s.waiting === 1 ? 'services.personne' : 'services.personnes');
+        li.querySelector('.duree').textContent = Dawri.libelleAttente(s.estimatedWaitSeconds);
+        li.querySelector('.guichets').textContent = texteGuichets(s.openCounters);
+        li.querySelector('input').addEventListener('change', () => { choisi = s.id; afficherChoix(); });
+        return li;
+      }));
+    }
+
+    function afficherChoix() {
+      const boite = $('choix');
+      const s = agence && agence.services.find(x => x.id === choisi);
+      $('bouton').disabled = !s;
+      if (!s) {
+        boite.className = 'choix sans-choix';
+        const cle = matchMedia('(max-width: 860px)').matches ? 'form.choisir.tel' : 'form.choisir';
+        boite.innerHTML = `<span class="vide">${Dawri.t(cle)}</span>`;
+        return;
+      }
+      boite.className = 'choix';
+      Dawri.appliquerTeinte(boite, s.prefix);
+      boite.innerHTML = `<span class="lettre" aria-hidden="true">${s.prefix}</span>
+        <span><span class="nom"></span><br><span class="d"></span></span>`;
+      boite.querySelector('.nom').textContent = Dawri.nom(s.name);
+      boite.querySelector('.d').textContent = Dawri.libelleAttente(s.estimatedWaitSeconds);
+    }
+
+    function afficherMonTicket() {
+      const m = Dawri.memoire.lire();
+      const lien = $('mon-ticket');
+      if (!m) { lien.hidden = true; return; }
+      // On ne montre le raccourci que si le ticket est encore actif
+      Dawri.api(`/api/tickets/${encodeURIComponent(m.token)}`)
+        .then(tk => {
+          const actif = tk.status === 'WAITING' || tk.status === 'CALLED';
+          if (!actif) { Dawri.memoire.effacer(); lien.hidden = true; return; }
+          $('mon-ticket-num').textContent = tk.number;
+          lien.href = `ticket.html?t=${encodeURIComponent(m.token)}`;
+          lien.hidden = false;
+        })
+        .catch(() => { lien.hidden = true; });
+    }
+
+    // ---------- Données ----------
+    async function charger() {
+      try {
+        agence = await Dawri.api(`/api/branches/${agenceId}`);
+        afficherAgence();
+      } catch (e) {
+        $('erreur').textContent = e.message || Dawri.t('erreur.reseau');
+        $('erreur').hidden = false;
+      }
+    }
+
+    function abonner(client) {
+      if (!agence) return;
+      agence.services.forEach(s => {
+        client.subscribe(`/topic/service/${s.id}/queue`, message => {
+          const q = JSON.parse(message.body);
+          const service = agence.services.find(x => x.id === q.serviceTypeId);
+          if (!service) return;
+          service.waiting = q.waitingCount;
+          service.openCounters = q.openCounters;
+          service.estimatedWaitSeconds = q.nextWaitSeconds;
+          afficherServices();
+          afficherChoix();
+        });
+      });
+    }
+
+    function etatConnexion(ok) {
+      connecte = ok;
+      const d = $('direct');
+      d.classList.toggle('coupe', !ok);
+      d.textContent = Dawri.t(ok ? 'pied.direct' : 'pied.coupe');
+    }
+
+    // ---------- Prendre un ticket ----------
+    $('formulaire').addEventListener('submit', async evt => {
+      evt.preventDefault();
+      if (!choisi) return;
+      const bouton = $('bouton');
+      const tel = $('tel').value.replace(/[\s.-]/g, '');   // accepte 06 12 34 56 78
+      $('erreur').hidden = true;
+      $('champ-tel').classList.remove('erreur');
+      bouton.disabled = true;
+      bouton.textContent = Dawri.t('form.envoi');
+      try {
+        const ticket = await Dawri.api('/api/tickets', {
+          method: 'POST',
+          body: JSON.stringify({
+            serviceTypeId: choisi,
+            priority: $('prioritaire').checked ? 'PRIORITAIRE' : 'NORMAL',
+            phone: tel || null
+          })
+        });
+        Dawri.memoire.ecrire(ticket);
+        location.href = `ticket.html?t=${encodeURIComponent(ticket.accessToken)}`;
+      } catch (e) {
+        if (e.champs && e.champs.phone) {
+          $('champ-tel').classList.add('erreur');
+          $('tel').focus();
+        } else {
+          $('erreur').textContent = e.message || Dawri.t('erreur.reseau');
+          $('erreur').hidden = false;
+        }
+        bouton.disabled = false;
+        bouton.textContent = Dawri.t('form.bouton');
+      }
+    });
+
+    document.querySelector('.langue').addEventListener('click', () =>
+      Dawri.changerLangue(() => { afficherAgence(); etatConnexion(connecte); }));
+
+    // ---------- Démarrage ----------
+    Dawri.appliquerLangue();
+    afficherMonTicket();
+    charger().then(() => {
+      if (window.StompJs) Dawri.connecter(abonner, etatConnexion);
+    });
+  </script>
+</body>
+</html>

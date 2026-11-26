@@ -30,8 +30,20 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     /** Retrouve un ticket grâce au lien secret du citoyen. */
     Optional<Ticket> findByAccessToken(String accessToken);
 
-    /** Nombre de tickets déjà pris aujourd'hui pour ce service (pour numéroter A001, A002...). */
-    long countByServiceTypeIdAndTicketDate(Long serviceTypeId, LocalDate ticketDate);
+    /**
+     * Numéros déjà distribués aujourd'hui avec ce préfixe dans l'agence, y compris les tickets
+     * transférés depuis vers un autre service : un ticket transféré garde son numéro (B001),
+     * donc ce numéro ne doit jamais être redonné dans la journée.
+     */
+    @Query("""
+            SELECT COUNT(t) FROM Ticket t
+            WHERE t.serviceType.branch.id = :branchId
+              AND t.ticketDate = :jour
+              AND t.number LIKE CONCAT(:prefixe, '%')
+            """)
+    long countNumerosDistribues(@Param("branchId") Long branchId,
+                                @Param("prefixe") String prefixe,
+                                @Param("jour") LocalDate jour);
 
     /**
      * Nombre de tickets en attente qui passeront AVANT ce ticket,
@@ -73,6 +85,9 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
      */
     List<Ticket> findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(
             Long serviceTypeId, TicketStatus status);
+
+    /** Nombre de tickets d'un service dans un état donné (ex. combien attendent). */
+    long countByServiceTypeIdAndStatus(Long serviceTypeId, TicketStatus status);
 
     /** Le guichet a-t-il déjà un ticket dans cet état (ex. CALLED, non terminé) ? */
     boolean existsByCounterIdAndStatus(Long counterId, TicketStatus status);
