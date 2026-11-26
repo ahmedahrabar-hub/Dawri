@@ -5,12 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import ma.dawri.dto.CounterResponse;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.TicketStatus;
+import ma.dawri.event.CounterEvent;
 import ma.dawri.exception.BusinessRuleException;
 import ma.dawri.exception.ResourceNotFoundException;
 import ma.dawri.mapper.CounterMapper;
 import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.CounterService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,12 +29,16 @@ public class CounterServiceImpl implements CounterService {
     private final TicketRepository ticketRepository;
     private final CounterMapper counterMapper;
 
+    /** L'état du guichet change le nombre de guichets ouverts, donc l'attente estimée : on le diffuse. */
+    private final ApplicationEventPublisher events;
+
     @Override
     @Transactional
     public CounterResponse open(Long counterId) {
         Counter counter = trouver(counterId);
         counter.open();
         log.info("Guichet {} ouvert", counter.getNumber());
+        events.publishEvent(new CounterEvent(counter.getId()));
         return counterMapper.toResponse(counter);
     }
 
@@ -43,6 +49,7 @@ public class CounterServiceImpl implements CounterService {
         verifierAucunTicketEnCours(counter, "mettre en pause");
         counter.pause();   // règle « seul un guichet ouvert peut être mis en pause » dans l'entité
         log.info("Guichet {} en pause", counter.getNumber());
+        events.publishEvent(new CounterEvent(counter.getId()));
         return counterMapper.toResponse(counter);
     }
 
@@ -53,6 +60,7 @@ public class CounterServiceImpl implements CounterService {
         verifierAucunTicketEnCours(counter, "fermer");
         counter.close();
         log.info("Guichet {} fermé", counter.getNumber());
+        events.publishEvent(new CounterEvent(counter.getId()));
         return counterMapper.toResponse(counter);
     }
 
