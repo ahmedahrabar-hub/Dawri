@@ -12,6 +12,8 @@ import ma.dawri.entity.ServiceType;
 import ma.dawri.entity.Ticket;
 import ma.dawri.entity.TicketSource;
 import ma.dawri.entity.TicketStatus;
+import ma.dawri.event.TicketEvent;
+import ma.dawri.event.TicketEvent.Type;
 import ma.dawri.exception.BusinessRuleException;
 import ma.dawri.exception.EmptyQueueException;
 import ma.dawri.exception.ResourceNotFoundException;
@@ -21,6 +23,7 @@ import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.TicketService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +53,9 @@ public class TicketServiceImpl implements TicketService {
     private final CounterRepository counterRepository;
     private final TicketMapper ticketMapper;
 
+    /** Publie un TicketEvent ; QueueBroadcastService le diffuse en temps réel après le commit. */
+    private final ApplicationEventPublisher events;
+
     /** false en développement pour pouvoir tester en dehors des horaires d'ouverture. */
     @Value("${dawri.controle-horaires:true}")
     private boolean controleHoraires;
@@ -77,6 +83,7 @@ public class TicketServiceImpl implements TicketService {
         ticketRepository.save(ticket);
 
         log.info("Ticket {} créé pour le service « {} »", numero, service.getName());
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.CREATED));
 
         // 6. Réponse avec la position dans la file
         return ticketMapper.toResponse(ticket, calculerPosition(ticket));
@@ -95,6 +102,7 @@ public class TicketServiceImpl implements TicketService {
         Ticket ticket = trouverParJeton(accessToken);
         ticket.cancel();   // la règle WAITING → CANCELLED est dans l'entité
         log.info("Ticket {} annulé", ticket.getNumber());
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.CANCELLED));
         return ticketMapper.toResponse(ticket, null);
     }
 
@@ -134,6 +142,7 @@ public class TicketServiceImpl implements TicketService {
         ticket.call(counter);
 
         log.info("Ticket {} appelé au guichet {}", ticket.getNumber(), counter.getNumber());
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.CALLED));
         return ticketMapper.toAgentResponse(ticket);
     }
 
@@ -150,6 +159,7 @@ public class TicketServiceImpl implements TicketService {
         }
 
         log.info("Ticket {} servi en {} s", ticket.getNumber(), duree);
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.SERVED));
         return ticketMapper.toAgentResponse(ticket);
     }
 
@@ -159,6 +169,7 @@ public class TicketServiceImpl implements TicketService {
         Ticket ticket = trouverPourAgent(ticketId);
         ticket.markNoShow();   // CALLED → NO_SHOW (ne compte pas dans la durée moyenne)
         log.info("Ticket {} marqué absent", ticket.getNumber());
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.NO_SHOW));
         return ticketMapper.toAgentResponse(ticket);
     }
 
@@ -168,6 +179,7 @@ public class TicketServiceImpl implements TicketService {
         Ticket ticket = trouverPourAgent(ticketId);
         ticket.recall();   // reste CALLED, calledAt remis à maintenant
         log.info("Ticket {} rappelé", ticket.getNumber());
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.RECALLED));
         return ticketMapper.toAgentResponse(ticket);
     }
 
@@ -192,6 +204,7 @@ public class TicketServiceImpl implements TicketService {
         ticket.transferTo(destination);   // → WAITING dans le nouveau service, createdAt conservé
         log.info("Ticket {} transféré de « {} » vers « {} »",
                 ticket.getNumber(), actuel.getName(), destination.getName());
+        events.publishEvent(new TicketEvent(ticket.getId(), Type.TRANSFERRED, actuel.getId()));
         return ticketMapper.toAgentResponse(ticket);
     }
 

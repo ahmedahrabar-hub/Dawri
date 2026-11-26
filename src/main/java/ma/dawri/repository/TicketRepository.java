@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -65,6 +66,13 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
     Optional<Ticket> findNextWaitingForUpdate(@Param("serviceIds") Collection<Long> serviceIds);
+
+    /**
+     * Tickets d'un service dans un état donné, dans l'ordre d'appel
+     * (priorité la plus forte, puis le plus ancien) : l'indice dans la liste = la position.
+     */
+    List<Ticket> findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(
+            Long serviceTypeId, TicketStatus status);
 
     /** Le guichet a-t-il déjà un ticket dans cet état (ex. CALLED, non terminé) ? */
     boolean existsByCounterIdAndStatus(Long counterId, TicketStatus status);
