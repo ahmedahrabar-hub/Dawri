@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import ma.dawri.dto.BranchResponse;
 import ma.dawri.dto.CounterResponse;
 import ma.dawri.dto.DisplayMessage;
+import ma.dawri.dto.QrResponse;
 import ma.dawri.service.BranchService;
 import ma.dawri.service.CounterService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +35,15 @@ public class BranchController {
     @GetMapping("/{branchId}/calls")
     public List<DisplayMessage> recentCalls(@PathVariable Long branchId) {
         return branchService.recentCalls(branchId);
+    }
+
+    /**
+     * Le QR code signé à imprimer à l'entrée de l'agence.
+     * Accès public pour l'instant ; réservé au rôle ADMIN avec la sécurité JWT d'Adnan.
+     */
+    @GetMapping("/{branchId}/qr")
+    public QrResponse qr(@PathVariable Long branchId) {
+        return branchService.qrCode(branchId);
     }
 
     /** Les guichets de l'agence, pour que l'agent choisisse le sien. */

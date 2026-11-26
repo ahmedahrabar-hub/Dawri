@@ -107,6 +107,32 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     /** Les derniers appels d'une agence, du plus récent au plus ancien (écran de la salle). */
     List<Ticket> findTop6ByServiceTypeBranchIdAndCalledAtIsNotNullOrderByCalledAtDesc(Long branchId);
 
+    /** Compteurs de la journée pour les statistiques en direct. */
+    long countByServiceTypeIdAndStatusAndTicketDate(Long serviceTypeId, TicketStatus status, LocalDate jour);
+
+    long countByServiceTypeBranchIdAndStatus(Long branchId, TicketStatus status);
+
+    long countByServiceTypeBranchIdAndStatusAndTicketDate(Long branchId, TicketStatus status, LocalDate jour);
+
+    /** Attente réelle moyenne (appel − prise) des tickets appelés ce jour-là dans l'agence, en secondes. */
+    @Query(value = """
+            SELECT AVG(TIMESTAMPDIFF(SECOND, t.created_at, t.called_at))
+            FROM ticket t JOIN service_type s ON s.id = t.service_type_id
+            WHERE s.branch_id = :branchId AND t.ticket_date = :jour AND t.called_at IS NOT NULL
+            """, nativeQuery = true)
+    Double attenteMoyenneSecondes(@Param("branchId") Long branchId, @Param("jour") LocalDate jour);
+
+    /** Durée moyenne d'un passage servi (servi − appel) ce jour-là dans l'agence, en secondes. */
+    @Query(value = """
+            SELECT AVG(TIMESTAMPDIFF(SECOND, t.called_at, t.served_at))
+            FROM ticket t JOIN service_type s ON s.id = t.service_type_id
+            WHERE s.branch_id = :branchId AND t.ticket_date = :jour AND t.status = 'SERVED'
+            """, nativeQuery = true)
+    Double dureeServiceMoyenneSecondes(@Param("branchId") Long branchId, @Param("jour") LocalDate jour);
+
+    /** Tickets d'un numéro de téléphone dans ces états (anti-abus : tickets actifs par téléphone). */
+    long countByPhoneAndStatusIn(String phone, Collection<TicketStatus> statuts);
+
     /** Nombre de tickets d'un service dans un état donné (ex. combien attendent). */
     long countByServiceTypeIdAndStatus(Long serviceTypeId, TicketStatus status);
 

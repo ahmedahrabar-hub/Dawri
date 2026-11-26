@@ -29,6 +29,7 @@
       <p class="sous">
         <span id="agence-orga"></span>
         <span id="agence-etat" class="pill fermee"></span>
+        <span id="sur-place" class="pill ouverte" hidden data-i18n="agence.surplace">Sur place</span>
       </p>
     </section>
 
@@ -99,6 +100,7 @@
   <script>
     const params = new URLSearchParams(location.search);
     const agenceId = Number(params.get('agence')) || 1;
+    const qr = params.get('qr');   // signature du QR code scanné à l'entrée de l'agence (facultative)
     let agence = null;          // dernière réponse de /api/branches/{id}
     let choisi = null;          // id du service choisi
     let connecte = false;
@@ -277,7 +279,8 @@
           body: JSON.stringify({
             serviceTypeId: choisi,
             priority: $('prioritaire').checked ? 'PRIORITAIRE' : 'NORMAL',
-            phone: tel || null
+            phone: tel || null,
+            qr: qr || null
           })
         });
         Dawri.memoire.ecrire(ticket);
@@ -300,6 +303,7 @@
 
     // ---------- Démarrage ----------
     Dawri.appliquerLangue();
+    $('sur-place').hidden = !qr;
     afficherMonTicket();
     charger().then(() => {
       if (window.StompJs) Dawri.connecter(abonner, etatConnexion);

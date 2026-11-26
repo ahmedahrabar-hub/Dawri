@@ -22,6 +22,7 @@ import ma.dawri.mapper.TicketMapper;
 import ma.dawri.repository.CounterRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
+import ma.dawri.security.QrSigningService;
 import ma.dawri.service.TicketService;
 import ma.dawri.service.WaitTimeService;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,6 +57,7 @@ public class TicketServiceImpl implements TicketService {
     private final CounterRepository counterRepository;
     private final TicketMapper ticketMapper;
     private final WaitTimeService waitTimeService;
+    private final QrSigningService qrSigningService;
 
     /** Publie un TicketEvent ; QueueBroadcastService le diffuse en temps réel après le commit. */
     private final ApplicationEventPublisher events;
@@ -63,6 +65,10 @@ public class TicketServiceImpl implements TicketService {
     /** false en développement pour pouvoir tester en dehors des horaires d'ouverture. */
     @Value("${dawri.controle-horaires:true}")
     private boolean controleHoraires;
+
+    /** Anti-abus : tickets actifs maximum pour un même numéro de téléphone. */
+    @Value("${dawri.tickets-actifs-par-telephone:2}")
+    private int ticketsActifsParTelephone;
 
     // ---------------- Citoyen ----------------
 
@@ -82,12 +88,31 @@ public class TicketServiceImpl implements TicketService {
                 service.getBranch().getId(), service.getPrefix(), aujourdHui);
         String numero = String.format("%s%03d", service.getPrefix(), dejaPris + 1);
 
-        // 4 et 5. Créer et enregistrer le ticket
+        // 4. Canal : « sur place » seulement avec la signature du QR code de CETTE agence
+        TicketSource source = TicketSource.EN_LIGNE;
+        if (request.qr() != null && !request.qr().isBlank()) {
+            if (!qrSigningService.verifier(service.getBranch().getId(), request.qr())) {
+                throw new BusinessRuleException("QR code invalide pour cette agence : scannez celui affiché à l'entrée");
+            }
+            source = TicketSource.QR_CODE;
+        }
+
+        // 5. Anti-abus : un même téléphone ne garde pas plus de N tickets actifs (en attente ou appelés)
+        if (source.depuisTelephone() && request.phone() != null) {
+            long actifs = ticketRepository.countByPhoneAndStatusIn(request.phone(),
+                    List.of(TicketStatus.WAITING, TicketStatus.CALLED));
+            if (actifs >= ticketsActifsParTelephone) {
+                throw new BusinessRuleException("Ce numéro a déjà " + actifs
+                        + " tickets en cours : utilisez ou annulez l'un d'eux avant d'en prendre un autre");
+            }
+        }
+
+        // 6. Créer et enregistrer le ticket
         Ticket ticket = new Ticket(numero, service, request.priorityOuNormal(),
-                TicketSource.EN_LIGNE, request.phone(), genererJeton());
+                source, request.phone(), genererJeton());
         ticketRepository.save(ticket);
 
-        // 6. Position et attente estimée. L'estimation initiale est ENREGISTRÉE sur le ticket :
+        // 7. Position et attente estimée. L'estimation initiale est ENREGISTRÉE sur le ticket :
         //    comparée plus tard à l'attente réelle (calledAt − createdAt), elle prouve la fiabilité de l'estimation.
         Integer position = calculerPosition(ticket);
         WaitEstimate estimation = waitTimeService.estimer(service, position);
