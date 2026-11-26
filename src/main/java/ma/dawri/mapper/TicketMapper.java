@@ -1,6 +1,7 @@
 package ma.dawri.mapper;
 
 import ma.dawri.dto.AgentTicketResponse;
+import ma.dawri.dto.DisplayMessage;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.Ticket;
@@ -50,6 +51,16 @@ public class TicketMapper {
                 ticket.getCreatedAt(),
                 ticket.getCalledAt()
         );
+    }
+
+    /** Appel tel qu'affiché sur l'écran de la salle : aucune donnée personnelle. */
+    public DisplayMessage toDisplay(Ticket ticket, boolean rappel) {
+        return new DisplayMessage(
+                ticket.getNumber(),
+                numeroGuichet(ticket),
+                ticket.getServiceType().getName(),
+                ticket.getCalledAt(),
+                rappel);
     }
 
     /** Numéro du guichet qui a appelé le ticket, ou null s'il n'a pas encore été appelé. */

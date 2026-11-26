@@ -2,7 +2,7 @@ package ma.dawri.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import ma.dawri.dto.DisplayMessage;
+import ma.dawri.exception.ResourceNotFoundException;
 import ma.dawri.dto.QueueSnapshot;
 import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.ServiceType;
@@ -68,12 +68,8 @@ public class QueueBroadcastService {
         // 1. Écran de la salle : « A007 → guichet 2 »
         if (event.type() == Type.CALLED || event.type() == Type.RECALLED) {
             Long agenceId = service.getBranch().getId();
-            messaging.convertAndSend("/topic/branch/" + agenceId + "/display", new DisplayMessage(
-                    ticket.getNumber(),
-                    ticket.getCounter() != null ? ticket.getCounter().getNumber() : null,
-                    service.getName(),
-                    ticket.getCalledAt(),
-                    event.type() == Type.RECALLED));
+            messaging.convertAndSend("/topic/branch/" + agenceId + "/display",
+                    ticketMapper.toDisplay(ticket, event.type() == Type.RECALLED));
         }
 
         // 2. Le citoyen concerné, si son ticket a quitté la file (appelé, servi, absent, annulé)
@@ -114,18 +110,37 @@ public class QueueBroadcastService {
         // Une position de plus que la file : la dernière estimation est celle d'un ticket pris maintenant
         List<WaitEstimate> estimations = waitTimeService.estimerFile(service, enAttente.size() + 1);
 
-        messaging.convertAndSend("/topic/service/" + service.getId() + "/queue", new QueueSnapshot(
-                service.getId(),
-                service.getName(),
-                enAttente.size(),
-                waitTimeService.guichetsOuverts(service.getId()),
-                estimations.get(enAttente.size()).seconds(),
-                enAttente.stream().map(ticketMapper::toAgentResponse).toList()));
+        messaging.convertAndSend("/topic/service/" + service.getId() + "/queue",
+                construireInstantane(service, enAttente, estimations));
 
         for (int position = 0; position < enAttente.size(); position++) {
             Ticket t = enAttente.get(position);
             messaging.convertAndSend("/topic/ticket/" + t.getAccessToken(),
                     ticketMapper.toResponse(t, position, estimations.get(position)));
         }
+    }
+
+    /**
+     * L'état actuel d'une file, au même format que les messages diffusés :
+     * la page de l'agent le charge à l'ouverture, puis reçoit les mises à jour en direct.
+     */
+    @Transactional(readOnly = true)
+    public QueueSnapshot instantane(Long serviceTypeId) {
+        ServiceType service = serviceTypeRepository.findById(serviceTypeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Service introuvable"));
+        List<Ticket> enAttente = ticketRepository
+                .findByServiceTypeIdAndStatusOrderByPriorityWeightDescCreatedAtAsc(serviceTypeId, TicketStatus.WAITING);
+        return construireInstantane(service, enAttente, waitTimeService.estimerFile(service, enAttente.size() + 1));
+    }
+
+    private QueueSnapshot construireInstantane(ServiceType service, List<Ticket> enAttente,
+                                               List<WaitEstimate> estimations) {
+        return new QueueSnapshot(
+                service.getId(),
+                service.getName(),
+                enAttente.size(),
+                waitTimeService.guichetsOuverts(service.getId()),
+                estimations.get(enAttente.size()).seconds(),
+                enAttente.stream().map(ticketMapper::toAgentResponse).toList());
     }
 }

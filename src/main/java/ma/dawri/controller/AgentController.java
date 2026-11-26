@@ -4,9 +4,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.dawri.dto.AgentTicketResponse;
 import ma.dawri.dto.CounterResponse;
+import ma.dawri.dto.QueueSnapshot;
 import ma.dawri.dto.TransferRequest;
 import ma.dawri.service.CounterService;
+import ma.dawri.service.QueueBroadcastService;
 import ma.dawri.service.TicketService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,6 +28,23 @@ public class AgentController {
 
     private final TicketService ticketService;
     private final CounterService counterService;
+    private final QueueBroadcastService queueBroadcastService;
+
+    // ---------------- Lecture (à l'ouverture de la page de l'agent) ----------------
+
+    /** Le ticket en cours à ce guichet : 200 avec le ticket, ou 204 si le guichet est libre. */
+    @GetMapping("/counters/{counterId}/current")
+    public ResponseEntity<AgentTicketResponse> current(@PathVariable Long counterId) {
+        return counterService.currentTicket(counterId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** La file d'un service, au même format que les mises à jour en direct. */
+    @GetMapping("/services/{serviceTypeId}/queue")
+    public QueueSnapshot queue(@PathVariable Long serviceTypeId) {
+        return queueBroadcastService.instantane(serviceTypeId);
+    }
 
     // ---------------- Guichet ----------------
 

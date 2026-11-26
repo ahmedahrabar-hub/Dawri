@@ -2,6 +2,8 @@ package ma.dawri.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import ma.dawri.dto.BranchResponse;
+import ma.dawri.dto.DisplayMessage;
+import ma.dawri.mapper.TicketMapper;
 import ma.dawri.dto.ServiceStatusResponse;
 import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.Branch;
@@ -31,6 +33,7 @@ public class BranchServiceImpl implements BranchService {
     private final ServiceTypeRepository serviceTypeRepository;
     private final TicketRepository ticketRepository;
     private final WaitTimeService waitTimeService;
+    private final TicketMapper ticketMapper;
 
     @Override
     @Transactional(readOnly = true)
@@ -53,6 +56,14 @@ public class BranchServiceImpl implements BranchService {
                 agence.getClosingTime(),
                 agence.estOuverteA(LocalTime.now(FUSEAU)),
                 services);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DisplayMessage> recentCalls(Long branchId) {
+        return ticketRepository.findTop6ByServiceTypeBranchIdAndCalledAtIsNotNullOrderByCalledAtDesc(branchId).stream()
+                .map(t -> ticketMapper.toDisplay(t, false))
+                .toList();
     }
 
     /** Un ticket pris maintenant arriverait derrière tous ceux qui attendent : position = nombre en attente. */
