@@ -45,7 +45,8 @@ class UserServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final OrganizationRepository organizations = mock(OrganizationRepository.class);
     private final Clock clock = mock(Clock.class);
-    private final UserService service = new UserService(users, organizations, bcrypt, mock(Validator.class), clock);
+    private final ActionLogService journal = mock(ActionLogService.class);
+    private final UserService service = new UserService(users, organizations, bcrypt, mock(Validator.class), clock, journal);
     private final Organization organisation = new Organization("Organisation de test");
     private final ComptePersonnel admin = new ComptePersonnel(2L, "admin@dawri.test", Role.ADMINISTRATEUR, 1L);
     private final Agent agent = new Agent(EMAIL, bcrypt.encode(MOT_DE_PASSE), organisation);

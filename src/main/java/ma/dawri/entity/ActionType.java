@@ -1,0 +1,21 @@
+package ma.dawri.entity;
+
+public enum ActionType {
+    CONNEXION,
+    ECHEC_CONNEXION,
+    CREATION,
+    MODIFICATION,
+    DESACTIVATION,
+    REACTIVATION,
+    AFFECTATION,
+    DEBLOCAGE,
+    CHANGEMENT_MOT_DE_PASSE,
+    APPEL,
+    SERVI,
+    ABSENT,
+    RAPPEL,
+    TRANSFERT,
+    OUVERTURE,
+    PAUSE,
+    FERMETURE
+}

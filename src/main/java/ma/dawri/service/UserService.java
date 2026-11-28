@@ -6,6 +6,7 @@ import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.dto.CreateUserRequest;
 import ma.dawri.dto.LoginRequest;
 import ma.dawri.entity.Administrateur;
+import ma.dawri.entity.ActionType;
 import ma.dawri.entity.Agent;
 import ma.dawri.entity.Organization;
 import ma.dawri.entity.Responsable;
@@ -42,15 +43,17 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final Validator validator;
     private final Clock clock;
+    private final ActionLogService journal;
     private final String hashSansCompte;
 
     public UserService(UserRepository userRepository, OrganizationRepository organizationRepository,
-                       PasswordEncoder passwordEncoder, Validator validator, Clock clock) {
+                       PasswordEncoder passwordEncoder, Validator validator, Clock clock, ActionLogService journal) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
         this.passwordEncoder = passwordEncoder;
         this.validator = validator;
         this.clock = clock;
+        this.journal = journal;
         this.hashSansCompte = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -60,18 +63,24 @@ public class UserService {
         User user = userRepository.findByEmailForUpdate(normaliser(request.email())).orElse(null);
         if (user == null || !user.isActive()) {
             correspond(request.password(), hashSansCompte);
+            if (user != null) journal.enregistrer(ComptePersonnel.of(user), ActionType.ECHEC_CONNEXION, "COMPTE", user.getId(), null, null);
             throw new BadCredentialsException(IDENTIFIANTS_INVALIDES);
         }
 
         Instant maintenant = clock.instant();
+        if (user.estBloque(maintenant)) {
+            journal.enregistrer(ComptePersonnel.of(user), ActionType.ECHEC_CONNEXION, "COMPTE", user.getId(), null, null);
+        }
         verifierBlocage(user, maintenant);
         if (!correspond(request.password(), user.getPasswordHash())) {
+            journal.enregistrer(ComptePersonnel.of(user), ActionType.ECHEC_CONNEXION, "COMPTE", user.getId(), null, null);
             user.enregistrerEchec(maintenant);
             verifierBlocage(user, maintenant);
             throw new BadCredentialsException(IDENTIFIANTS_INVALIDES);
         }
 
         user.debloquer();
+        journal.enregistrer(ComptePersonnel.of(user), ActionType.CONNEXION, "COMPTE", user.getId(), null, null);
         return new Session(ComptePersonnel.of(user), user.getVersionJeton());
     }
 
@@ -86,7 +95,9 @@ public class UserService {
     @Transactional
     public ComptePersonnel inscrire(ComptePersonnel administrateur, CreateUserRequest request) {
         Long organizationId = organisationAdministrateur(administrateur);
-        return creer(request, organizationRepository.getReferenceById(organizationId));
+        ComptePersonnel compte = creer(request, organizationRepository.getReferenceById(organizationId));
+        journal.enregistrer(administrateur, ActionType.CREATION, "COMPTE", compte.id(), null, null);
+        return compte;
     }
 
     @Transactional
@@ -95,6 +106,7 @@ public class UserService {
         User user = userRepository.findByIdAndOrganizationId(userId, organizationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
         user.debloquer();
+        journal.enregistrer(administrateur, ActionType.DEBLOCAGE, "COMPTE", userId, null, null);
     }
 
     @Transactional
@@ -107,6 +119,7 @@ public class UserService {
             throw new BadCredentialsException("Mot de passe actuel incorrect");
         }
         user.changerMotDePasse(hacher(request.newPassword()));
+        journal.enregistrer(ComptePersonnel.of(user), ActionType.CHANGEMENT_MOT_DE_PASSE, "COMPTE", userId, null, null);
     }
 
     /** Le premier compte est fourni à l'installation, avant toute connexion du personnel. */
