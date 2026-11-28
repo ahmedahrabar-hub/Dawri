@@ -19,6 +19,12 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
 
     boolean existsByIdAndOrganizationId(Long id, Long organizationId);
 
+    boolean existsByIdAndActiveTrue(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Branch b WHERE b.id = :id")
+    Optional<Branch> findByIdForUpdate(Long id);
+
     @Query("""
             SELECT CASE WHEN EXISTS (SELECT h.id FROM Holiday h WHERE h.organization = b.organization
                                       AND h.date = :date AND h.active = true)

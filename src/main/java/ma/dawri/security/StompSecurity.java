@@ -1,6 +1,9 @@
 package ma.dawri.security;
 
 import lombok.RequiredArgsConstructor;
+import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.entity.Role;
+import ma.dawri.repository.BranchRepository;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
@@ -24,11 +27,12 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class StompSecurity implements ChannelInterceptor {
 
-    private static final Pattern STATS = Pattern.compile("/topic/branch/[0-9]+/stats");
+    private static final Pattern STATS = Pattern.compile("/topic/branch/([0-9]+)/stats");
     private static final Pattern PUBLIC = Pattern.compile(
             "/topic/(branch/[0-9]+/display|service/[0-9]+/queue|ticket/[A-Za-z0-9_-]+)");
 
     private final JwtService jwtService;
+    private final BranchRepository branches;
     private final Map<String, String> sessionsResponsables = new ConcurrentHashMap<>();
 
     @Override
@@ -61,7 +65,7 @@ public class StompSecurity implements ChannelInterceptor {
     private void verifierAbonnement(StompHeaderAccessor entetes) {
         String destination = entetes.getDestination();
         if (destination != null && (PUBLIC.matcher(destination).matches()
-                || (STATS.matcher(destination).matches() && responsableConnecte(entetes.getSessionId())))) {
+                || (STATS.matcher(destination).matches() && responsableAutorise(entetes.getSessionId(), destination)))) {
             return;
         }
         throw new AccessDeniedException("Abonnement non autorisé");
@@ -76,7 +80,7 @@ public class StompSecurity implements ChannelInterceptor {
                 String destination = SimpMessageHeaderAccessor.getDestination(entetes);
                 if (SimpMessageHeaderAccessor.getMessageType(entetes) == SimpMessageType.MESSAGE
                         && destination != null && STATS.matcher(destination).matches()
-                        && !responsableConnecte(SimpMessageHeaderAccessor.getSessionId(entetes))) {
+                        && !responsableAutorise(SimpMessageHeaderAccessor.getSessionId(entetes), destination)) {
                     return null;
                 }
                 return message;
@@ -89,16 +93,20 @@ public class StompSecurity implements ChannelInterceptor {
         sessionsResponsables.remove(event.getSessionId());
     }
 
-    private boolean responsableConnecte(String sessionId) {
+    private boolean responsableAutorise(String sessionId, String destination) {
         String authorization = sessionId == null ? null : sessionsResponsables.get(sessionId);
         if (authorization == null) {
             return false;
         }
         try {
-            return jwtService.authentifier(authorization).getAuthorities().stream()
-                    .anyMatch(role -> role.getAuthority().equals("ROLE_RESPONSABLE"));
+            var agence = STATS.matcher(destination);
+            var principal = jwtService.authentifier(authorization).getPrincipal();
+            return agence.matches() && principal instanceof ComptePersonnel compte && compte.role() == Role.RESPONSABLE
+                    && branches.existsByIdAndOrganizationId(Long.parseLong(agence.group(1)), compte.organizationId());
         } catch (AuthenticationException e) {
             sessionsResponsables.remove(sessionId, authorization);
+            return false;
+        } catch (NumberFormatException e) {
             return false;
         }
     }

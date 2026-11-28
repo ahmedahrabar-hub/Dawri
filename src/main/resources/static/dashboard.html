@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawri · Tableau de bord</title>
+  <link rel="stylesheet" href="css/dawri.css">
+  <link rel="stylesheet" href="css/stats.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="dashboard.html">Dawri</a>
+    <div class="outils"><a class="lien-discret" href="journal.html">Journal des actions</a><a class="lien-discret" href="login.html">Mon compte</a></div>
+  </header>
+  <main class="page statistiques">
+    <h1>Tableau de bord</h1>
+    <p class="notice" id="erreur-stats" role="alert" hidden></p>
+    <p id="aucune-agence" hidden>Aucune agence dans votre organisation.</p>
+    <div id="dashboard" hidden>
+      <div class="filtres-stats">
+        <div class="champ"><label for="agence-stats">Agence</label><select id="agence-stats"></select></div>
+        <div class="champ"><label for="service-stats">Service pour l’historique</label><select id="service-stats" disabled></select></div>
+      </div>
+      <section class="carte" aria-labelledby="titre-direct">
+        <div class="entete-stats"><h2 id="titre-direct">File en direct</h2><span id="connexion-stats" class="direct coupe" role="status">Connexion…</span></div>
+        <dl class="indicateurs-stats">
+          <div><dt>En attente</dt><dd id="waiting">—</dd></div>
+          <div><dt>Appelés</dt><dd id="called">—</dd></div>
+          <div><dt>Servis aujourd’hui</dt><dd id="servedToday">—</dd></div>
+          <div><dt>Absents aujourd’hui</dt><dd id="noShowToday">—</dd></div>
+          <div><dt>Annulés aujourd’hui</dt><dd id="cancelledToday">—</dd></div>
+          <div><dt>Guichets ouverts</dt><dd id="openCounters">—</dd></div>
+          <div><dt>Attente moyenne</dt><dd id="avgWaitSeconds">—</dd></div>
+          <div><dt>Durée moyenne au guichet</dt><dd id="avgServiceSeconds">—</dd></div>
+        </dl>
+        <div class="admin-table"><table>
+          <thead><tr><th scope="col">Service</th><th scope="col">En attente</th><th scope="col">Servis aujourd’hui</th></tr></thead>
+          <tbody id="services-direct"></tbody>
+        </table></div>
+      </section>
+      <div class="grille-stats" id="historique-stats" hidden>
+        <section class="carte" aria-labelledby="titre-affluence">
+          <h2 id="titre-affluence">Affluence du jour</h2>
+          <p class="sous" id="affluence-total"></p>
+          <p class="sous" id="affluence-periode"></p>
+          <dl class="comparaison-stats">
+            <div><dt>Aujourd’hui</dt><dd id="affluence-actuelle">—</dd><dd class="barre-comparaison" aria-hidden="true"><span id="barre-actuelle"></span></dd></div>
+            <div><dt>Jour habituel</dt><dd id="affluence-habituelle">—</dd><dd class="barre-comparaison" aria-hidden="true"><span id="barre-habituelle"></span></dd></div>
+          </dl>
+        </section>
+        <section class="carte" aria-labelledby="titre-attente">
+          <h2 id="titre-attente">Estimation et attente réelle</h2>
+          <p class="sous" id="attente-echantillon"></p>
+          <dl class="indicateurs-stats">
+            <div><dt>Estimée</dt><dd id="attente-estimee">—</dd></div>
+            <div><dt>Réelle</dt><dd id="attente-reelle">—</dd></div>
+            <div><dt>Écart (réelle − estimée)</dt><dd id="attente-ecart">—</dd></div>
+          </dl>
+        </section>
+        <section class="carte section-stats-large" aria-labelledby="titre-carte">
+          <h2 id="titre-carte">Carte de chaleur</h2>
+          <p class="sous" id="periode-carte"></p>
+          <div class="table-carte" tabindex="0" role="region" aria-labelledby="titre-carte">
+            <table id="carte-chaleur"></table>
+          </div>
+        </section>
+        <section class="carte section-stats-large" aria-labelledby="titre-performance">
+          <h2 id="titre-performance">Performance des agents</h2>
+          <p class="sous">Actions enregistrées pour cette agence sur les huit dernières semaines et aujourd’hui.</p>
+          <p class="sous" id="aucun-agent" hidden>Aucune action enregistrée pour cette période.</p>
+          <div class="admin-table" id="table-agents"><table>
+            <thead><tr><th scope="col">Agent</th><th scope="col">Appels</th><th scope="col">Servis</th><th scope="col">Absents</th><th scope="col">Rappels</th><th scope="col">Transferts</th></tr></thead>
+            <tbody id="agents-stats"></tbody>
+          </table></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <script src="js/commun.js"></script>
+  <script src="js/personnel.js"></script>
+  <script src="js/stats-heatmap.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

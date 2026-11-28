@@ -17,6 +17,10 @@ public interface ServiceTypeRepository extends JpaRepository<ServiceType, Long> 
     /** Services actifs d'une agence. */
     List<ServiceType> findByBranchIdAndActiveTrue(Long branchId);
 
+    boolean existsByIdAndBranchId(Long id, Long branchId);
+
+    boolean existsByIdAndBranchIdAndActiveTrue(Long id, Long branchId);
+
     /**
      * Charge le service en verrouillant sa ligne (SELECT ... FOR UPDATE)
      * jusqu'à la fin de la transaction : les prises de ticket d'un même

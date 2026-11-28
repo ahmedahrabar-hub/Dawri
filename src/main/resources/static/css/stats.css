@@ -1,0 +1,26 @@
+.statistiques, .statistiques #dashboard, .grille-stats { display: grid; gap: 20px; }
+.statistiques, .statistiques #dashboard { grid-template-columns: minmax(0, 1fr); }
+.statistiques .carte { min-width: 0; }
+.filtres-stats, .grille-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filtres-stats, .entete-stats { display: grid; gap: 16px; }
+.entete-stats { grid-template-columns: 1fr auto; align-items: center; }
+.section-stats-large { grid-column: 1 / -1; }
+.filtre-carte { max-width: 22rem; }
+.indicateurs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 12px; }
+.indicateurs-stats div { padding: 10px 12px; border-radius: var(--radius-inner); background: var(--raised); }
+.indicateurs-stats dt, .comparaison-stats dt { color: var(--muted); }
+.indicateurs-stats dd { margin: 4px 0 0; font-size: 1.2rem; font-weight: 600; }
+.statistiques .carte > .sous { margin-block: 8px; }
+.comparaison-stats > div { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin-top: 10px; }
+.comparaison-stats dd { margin: 0; font-weight: 600; }
+.comparaison-stats .barre-comparaison { grid-column: 1 / -1; height: 8px; background: var(--raised); border-radius: 6px; }
+.barre-comparaison span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+#barre-habituelle { opacity: .54; }
+.table-carte { overflow-x: auto; }
+.table-carte table { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: .82rem; white-space: nowrap; }
+.table-carte :is(td, th) { padding: 6px 5px; text-align: center; }
+.table-carte th[scope=row] { text-align: start; }
+.table-carte td { border-radius: 4px; background: color-mix(in srgb, var(--accent) var(--intensite, 0%), var(--surface)); }
+@media (max-width: 690px) {
+  .filtres-stats, .grille-stats { grid-template-columns: 1fr; }
+}

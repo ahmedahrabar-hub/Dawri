@@ -10,9 +10,11 @@ import ma.dawri.controller.PushNotificationController;
 import ma.dawri.controller.StaffController;
 import ma.dawri.controller.TicketController;
 import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.dto.HeatmapResponse;
 import ma.dawri.dto.LoginRequest;
 import ma.dawri.entity.Role;
 import ma.dawri.exception.BranchClosedException;
+import ma.dawri.exception.ResourceNotFoundException;
 import ma.dawri.service.BranchService;
 import ma.dawri.service.AdminService;
 import ma.dawri.controller.AdminController;
@@ -23,6 +25,7 @@ import ma.dawri.service.ActionLogService;
 import ma.dawri.service.CounterService;
 import ma.dawri.service.ClosureService;
 import ma.dawri.service.LiveStatsService;
+import ma.dawri.service.HistoricalStatsService;
 import ma.dawri.service.QueueBroadcastService;
 import ma.dawri.service.PushNotificationService;
 import ma.dawri.service.TicketService;
@@ -42,9 +45,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -73,6 +79,7 @@ class StaffSecurityTest {
     @MockitoBean private QueueBroadcastService files;
     @MockitoBean private BranchService branches;
     @MockitoBean private LiveStatsService stats;
+    @MockitoBean private HistoricalStatsService historiques;
     @MockitoBean private AdminService admin;
     @MockitoBean private ActionLogService journal;
     @MockitoBean private AppointmentService appointments;
@@ -227,6 +234,27 @@ class StaffSecurityTest {
                         .content("{\"email\":\"nouveau@dawri.test\",\"password\":\"MotDePasseTest\",\"role\":\"AGENT\"}"))
                 .andExpect(status().isCreated());
         mvc.perform(post("/api/admin/users")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void seuleLaCarteAgregeeEstPubliqueEtLeDirectVerifieLAgence() throws Exception {
+        String responsable = jeton(Role.RESPONSABLE);
+        String agent = jeton(Role.AGENT);
+        String admin = jeton(Role.ADMINISTRATEUR);
+        LocalDate date = LocalDate.parse("2026-11-25");
+        when(historiques.cartePublique(1L, null)).thenReturn(new HeatmapResponse(date, date, List.of()));
+        doThrow(new ResourceNotFoundException("Agence introuvable")).when(historiques).verifierAgence(any(), eq(2L));
+        mvc.perform(get("/api/stats/live").param("branchId", "2").header(HttpHeaders.AUTHORIZATION, responsable))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/stats/history").param("branchId", "1")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/stats/history").param("branchId", "1").header(HttpHeaders.AUTHORIZATION, agent))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/stats/history").param("branchId", "1").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/stats/history").param("branchId", "1").header(HttpHeaders.AUTHORIZATION, responsable))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/stats/heatmap").param("branchId", "1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.weekdays").isArray()).andExpect(jsonPath("$.agents").doesNotExist());
     }
 
     @Test

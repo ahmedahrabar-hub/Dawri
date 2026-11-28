@@ -13,3 +13,8 @@
 - Les fermetures et jours fériés de l'étape D doivent être vérifiés dans la réservation de rendez-vous et la création de tickets.
 - La purge des téléphones de l'étape H devra couvrir `Appointment.phone` et `Ticket.phone`.
 - Le pointage utilise `TicketService.create` avec la priorité `PRIORITAIRE` et conserve ses règles de téléphone et d'horaires. La source reste celle de cette méthode. Le point d'accès de source `GUICHET` appartient à l'étape 14.
+
+## Statistiques
+
+- Les indicateurs individuels comptent les actions `TICKET` du journal pour l’agent et l’agence enregistrés. Vérifier ces deux valeurs après avoir relié le guichet au compte connecté.
+- Les anciennes actions sans `ComptePersonnel` (par exemple les absences automatiques) ne sont attribuées à aucun agent. La durée d’attente historique utilise le dernier appel conservé par le ticket.

@@ -9,6 +9,13 @@ const Dawri = (() => {
     fr: {
       'langue.autre': 'عربي',
       'langue.nom': 'Afficher en arabe',
+      'stats.affluence': 'Affluence habituelle',
+      'stats.tous-services': 'Tous les services',
+      'stats.jour': 'Jour',
+      'stats.periode': 'Moyenne de tickets par heure, du {debut} au {fin} (heure du Maroc).',
+      'stats.vide': 'L’historique de fréquentation est encore vide.',
+      'stats.chargement': 'Chargement de l’affluence…',
+      'stats.erreur': 'Impossible de charger l’affluence. Réessayez dans un instant.',
       'rdv.titre': 'Prendre rendez-vous',
       'rdv.mon': 'Mon rendez-vous',
       'rdv.service': 'Service',
@@ -103,6 +110,13 @@ const Dawri = (() => {
       'erreur.reseau': 'Le serveur ne répond pas. Réessayez dans un instant.'
     },
     ar: {
+      'stats.affluence': 'الازدحام المعتاد',
+      'stats.tous-services': 'جميع الخدمات',
+      'stats.jour': 'اليوم',
+      'stats.periode': 'متوسط عدد التذاكر في الساعة، من {debut} إلى {fin} (بتوقيت المغرب).',
+      'stats.vide': 'لا تتوفر بيانات سابقة عن الازدحام بعد.',
+      'stats.chargement': 'جارٍ تحميل بيانات الازدحام…',
+      'stats.erreur': 'تعذر تحميل بيانات الازدحام. حاول مرة أخرى بعد قليل.',
       'langue.autre': 'FR',
       'langue.nom': 'Afficher en français',
       'rdv.titre': 'حجز موعد',
@@ -214,8 +228,8 @@ const Dawri = (() => {
   function ecrire(cle, valeur) { try { localStorage.setItem(cle, valeur); } catch { /* navigation privée */ } }
   function effacer(cle) { try { localStorage.removeItem(cle); } catch { /* rien */ } }
 
-  function t(cle, vars = {}) {
-    const texte = (TEXTES[langue] && TEXTES[langue][cle]) || TEXTES.fr[cle] || cle;
+  function t(cle, vars = {}, langueTexte = langue) {
+    const texte = TEXTES[langueTexte]?.[cle] || TEXTES.fr[cle] || cle;
     return texte.replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
   }
 

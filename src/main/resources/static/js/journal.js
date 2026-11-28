@@ -92,6 +92,7 @@
         throw { message: "Accès réservé au responsable et à l'administrateur." };
       }
       $('administration').hidden = user.role !== 'ADMINISTRATEUR';
+      $('tableau-de-bord').hidden = user.role !== 'RESPONSABLE';
       $('calendrier-fermetures').hidden = false;
       const options = await DawriPersonnel.api('/api/action-logs/options');
       agences = new Map(options.branches.map(agence => [agence.id, agence.name]));

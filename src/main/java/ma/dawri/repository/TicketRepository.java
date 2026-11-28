@@ -118,6 +118,22 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     long countByServiceTypeBranchIdAndStatusAndTicketDate(Long branchId, TicketStatus status, LocalDate jour);
 
+    /** Projection sans téléphone ni lien citoyen pour calculer les statistiques. */
+    @Query("""
+            SELECT t.serviceType.id AS serviceId, t.createdAt AS createdAt,
+                   t.calledAt AS calledAt, t.estimatedWaitSeconds AS estimatedWaitSeconds
+            FROM Ticket t WHERE t.serviceType.branch.id = :branchId
+              AND t.ticketDate >= :debut AND t.ticketDate < :fin
+            """)
+    List<StatTicket> trouverPourStatistiques(Long branchId, LocalDate debut, LocalDate fin);
+
+    interface StatTicket {
+        Long getServiceId();
+        Instant getCreatedAt();
+        Instant getCalledAt();
+        Integer getEstimatedWaitSeconds();
+    }
+
     /** Attente réelle moyenne (appel − prise) des tickets appelés ce jour-là dans l'agence, en secondes. */
     @Query(value = """
             SELECT AVG(TIMESTAMPDIFF(SECOND, t.created_at, t.called_at))
