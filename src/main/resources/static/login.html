@@ -99,6 +99,14 @@
       });
       DawriPersonnel.memoriser(resultat.token);
       $('connexion').reset();
+      if (resultat.user.role === 'ADMINISTRATEUR') {
+        location.replace('admin.html');
+        return;
+      }
+      if (resultat.user.role === 'AGENT') {
+        location.replace($('espace-agent').getAttribute('href'));
+        return;
+      }
       afficher(resultat.user);
     }));
 
