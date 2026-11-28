@@ -74,6 +74,7 @@ public class CounterServiceImpl implements CounterService {
     @Transactional(readOnly = true)
     public List<CounterResponse> listByBranch(Long branchId) {
         return counterRepository.findByBranchIdOrderByNumberAsc(branchId).stream()
+                .filter(Counter::isActive)
                 .map(counterMapper::toResponse)
                 .toList();
     }

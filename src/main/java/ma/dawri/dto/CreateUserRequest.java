@@ -17,6 +17,11 @@ public record CreateUserRequest(
         String password,
 
         @NotNull(message = "Le rôle est obligatoire")
-        Role role
+        Role role,
+
+        Boolean active
 ) {
+    public CreateUserRequest(String email, String password, Role role) {
+        this(email, password, role, null);
+    }
 }

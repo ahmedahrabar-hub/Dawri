@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import ma.dawri.dto.ErrorResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
@@ -28,6 +29,11 @@ import java.util.Map;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> conflitDonnees(DataIntegrityViolationException e, HttpServletRequest req) {
+        return reponse(HttpStatus.CONFLICT, "Valeur déjà utilisée ou configuration incompatible", req, null);
+    }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> authentification(AuthenticationException e, HttpServletRequest req) {

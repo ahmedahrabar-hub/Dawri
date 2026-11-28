@@ -8,8 +8,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface UserRepository extends JpaRepository<User, Long> {
+
+    List<User> findByOrganizationIdOrderByIdAsc(Long organizationId);
+
+    @Query("SELECT a FROM Agent a WHERE a.counter.id = :counterId")
+    Optional<ma.dawri.entity.Agent> findAgentByCounterId(@Param("counterId") Long counterId);
 
     boolean existsByEmail(String email);
 

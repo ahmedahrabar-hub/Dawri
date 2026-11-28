@@ -33,9 +33,11 @@
     <p class="lien" id="lien"></p>
     <button type="button" onclick="print()">Imprimer l'affiche</button>
   </main>
+  <script src="js/commun.js"></script>
+  <script src="js/personnel.js"></script>
   <script>
     const agenceId = Number(new URLSearchParams(location.search).get('agence')) || 1;
-    fetch(`/api/branches/${agenceId}/qr`).then(r => r.json()).then(q => {
+    DawriPersonnel.api(`/api/branches/${agenceId}/qr`).then(q => {
       const url = location.origin + q.path;
       const code = qrcode(0, 'M');
       code.addData(url);
@@ -43,6 +45,10 @@
       document.getElementById('qr').innerHTML = code.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
       document.getElementById('lien').textContent = url;
       document.getElementById('agence').textContent = q.branchName;
+    }).catch(erreur => {
+      if (erreur.status === 401) { location.replace('login.html'); return; }
+      document.getElementById('lien').textContent = erreur.message || 'QR code indisponible.';
+      document.querySelector('button').disabled = true;
     });
   </script>
 </body>

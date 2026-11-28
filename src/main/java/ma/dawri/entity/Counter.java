@@ -41,6 +41,9 @@ public class Counter {
     @Column(nullable = false)
     private int number;
 
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private CounterStatus status = CounterStatus.CLOSED;
@@ -63,6 +66,9 @@ public class Counter {
 
     /** Ouvre le guichet (depuis l'état fermé ou en pause). */
     public void open() {
+        if (!active) {
+            throw new BusinessRuleException("Ce guichet est désactivé");
+        }
         status = CounterStatus.OPEN;
     }
 
