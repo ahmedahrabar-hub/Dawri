@@ -1,0 +1,136 @@
+package ma.dawri.security;
+
+import ma.dawri.config.SecurityConfig;
+import ma.dawri.controller.AgentController;
+import ma.dawri.controller.AuthController;
+import ma.dawri.controller.BranchController;
+import ma.dawri.controller.LiveStatsController;
+import ma.dawri.controller.StaffController;
+import ma.dawri.controller.TicketController;
+import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.dto.LoginRequest;
+import ma.dawri.entity.Role;
+import ma.dawri.service.BranchService;
+import ma.dawri.service.CounterService;
+import ma.dawri.service.LiveStatsService;
+import ma.dawri.service.QueueBroadcastService;
+import ma.dawri.service.TicketService;
+import ma.dawri.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest({AgentController.class, AuthController.class, BranchController.class,
+        LiveStatsController.class, StaffController.class, TicketController.class})
+@Import({SecurityConfig.class, JwtService.class})
+@TestPropertySource(properties = "dawri.jwt.secret=${random.value}${random.value}")
+class StaffSecurityTest {
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtService jwt;
+    @MockitoBean private Clock clock;
+    @MockitoBean private UserService users;
+    @MockitoBean private TicketService tickets;
+    @MockitoBean private CounterService counters;
+    @MockitoBean private QueueBroadcastService files;
+    @MockitoBean private BranchService branches;
+    @MockitoBean private LiveStatsService stats;
+
+    @BeforeEach
+    void preparer() {
+        when(clock.instant()).thenReturn(Instant.parse("2026-11-28T12:00:00Z"));
+    }
+
+    @Test
+    void leCitoyenConserveLesRoutesExistantesSansJetonPersonnel() throws Exception {
+        mvc.perform(get("/api/branches/1/qr")).andExpect(status().isOk());
+        mvc.perform(get("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
+        mvc.perform(delete("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
+        mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void seulesLesRoutesDeLAgentAcceptentSonJeton() throws Exception {
+        mvc.perform(post("/api/counters/1/call-next")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        String agent = jeton(Role.AGENT);
+        mvc.perform(post("/api/counters/1/call-next").header(HttpHeaders.AUTHORIZATION, agent))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/stats/live").param("branchId", "1").header(HttpHeaders.AUTHORIZATION, agent))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
+        mvc.perform(post("/api/admin/users/1/unlock").header(HttpHeaders.AUTHORIZATION, agent))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void lesRolesResponsableEtAdministrateurOntDesAccesDistincts() throws Exception {
+        String responsable = jeton(Role.RESPONSABLE);
+        String administrateur = jeton(Role.ADMINISTRATEUR);
+        mvc.perform(get("/api/stats/live").param("branchId", "1").header(HttpHeaders.AUTHORIZATION, responsable))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/tickets/1/serve").header(HttpHeaders.AUTHORIZATION, responsable))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/users/1/unlock").header(HttpHeaders.AUTHORIZATION, administrateur))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/admin/users").header(HttpHeaders.AUTHORIZATION, administrateur)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nouveau@dawri.test\",\"password\":\"MotDePasseTest\",\"role\":\"AGENT\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/admin/users")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void laConnexionRenvoieUnJetonNonMisEnCacheEtSignaleLeBlocage() throws Exception {
+        var compte = new ComptePersonnel(1L, "agent@dawri.test", Role.AGENT, 1L);
+        var login = new LoginRequest(compte.email(), "MotDePasseTest");
+        when(users.connecter(login)).thenReturn(new UserService.Session(compte, 0))
+                .thenThrow(new LockedException("Compte temporairement bloqué"));
+        String corps = "{\"email\":\"agent@dawri.test\",\"password\":\"MotDePasseTest\"}";
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.token").isNotEmpty()).andExpect(jsonPath("$.user.role").value("AGENT"));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().is(423));
+    }
+
+    @Test
+    void leMotDePasseExigeUneSessionValide() throws Exception {
+        String corps = "{\"currentPassword\":\"MotDePasseTest\",\"newPassword\":\"NouveauMotDePasse\"}";
+        mvc.perform(patch("/api/auth/password").header(HttpHeaders.AUTHORIZATION, "Bearer invalide")
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/auth/password").header(HttpHeaders.AUTHORIZATION, jeton(Role.AGENT))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isNoContent());
+    }
+
+    private String jeton(Role role) {
+        long id = role.ordinal() + 1L;
+        var compte = new ComptePersonnel(id, "personnel@dawri.test", role, 1L);
+        when(users.verifierJeton(id, 0)).thenReturn(Optional.of(compte));
+        return "Bearer " + jwt.emettre(new UserService.Session(compte, 0));
+    }
+}

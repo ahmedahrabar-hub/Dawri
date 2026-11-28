@@ -39,7 +39,7 @@ public class BranchController {
 
     /**
      * Le QR code signé à imprimer à l'entrée de l'agence.
-     * Accès public pour l'instant ; réservé au rôle ADMIN avec la sécurité JWT d'Adnan.
+     * Accès public jusqu'à son intégration à l'espace administrateur.
      */
     @GetMapping("/{branchId}/qr")
     public QrResponse qr(@PathVariable Long branchId) {

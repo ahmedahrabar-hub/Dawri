@@ -20,6 +20,7 @@
       Dawri
     </a>
     <div class="outils">
+      <a class="lien-discret" id="lien-compte" href="login.html">Mon compte</a>
       <a class="lien-discret" href="display.html" target="_blank" rel="noopener">Écran de la salle</a>
       <label class="sr-only" for="choix-guichet">Mon guichet</label>
       <select id="choix-guichet"></select>
@@ -91,9 +92,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
   <script src="js/commun.js"></script>
+  <script src="js/personnel.js"></script>
   <script>
     const $ = id => document.getElementById(id);
     const agenceId = Number(new URLSearchParams(location.search).get('agence')) || 1;
+    const connexion = `login.html?agence=${agenceId}`;
+    $('lien-compte').href = connexion;
     const MAX_LIGNES = 8;
 
     let agence = null;       // services de l'agence (id, nom, préfixe)
@@ -127,7 +131,16 @@
     async function action(promesse) {
       erreur('');
       try { return await promesse; }
-      catch (e) { erreur(e.message || 'Le serveur ne répond pas.'); return null; }
+      catch (e) { erreurPersonnel(e); return null; }
+    }
+
+    function erreurPersonnel(e) {
+      if (e.status === 401) {
+        DawriPersonnel.deconnecter();
+        location.replace(connexion);
+        return;
+      }
+      erreur(e.message || 'Le serveur ne répond pas.');
     }
 
     // ---------- Affichage ----------
@@ -214,14 +227,14 @@
       afficherGuichet();
 
       // Ticket en cours (204 = aucun)
-      const r = await fetch(`/api/counters/${guichet.id}/current`);
-      enCours = r.status === 200 ? await r.json() : null;
+      const courant = await DawriPersonnel.api(`/api/counters/${guichet.id}/current`);
+      enCours = courant.id ? courant : null;
       afficherEnCours();
 
       // Files des services du guichet
       Object.keys(files).forEach(k => delete files[k]);
       const ids = guichet.services.map(n => serviceParNom(n)).filter(Boolean).map(s => s.id);
-      await Promise.all(ids.map(async id => { files[id] = await Dawri.api(`/api/services/${id}/queue`); }));
+      await Promise.all(ids.map(async id => { files[id] = await DawriPersonnel.api(`/api/services/${id}/queue`); }));
       afficherFile();
       abonner();
     }
@@ -238,10 +251,13 @@
     }
 
     async function demarrer() {
-      try {
-        agence = await Dawri.api(`/api/branches/${agenceId}`);
-        guichets = await Dawri.api(`/api/branches/${agenceId}/counters`);
-      } catch (e) { erreur(e.message || 'Le serveur ne répond pas.'); return; }
+      const compte = await DawriPersonnel.api('/api/auth/me');
+      if (compte.role !== 'AGENT') {
+        erreur('Accès réservé aux agents.');
+        return;
+      }
+      agence = await Dawri.api(`/api/branches/${agenceId}`);
+      guichets = await DawriPersonnel.api(`/api/branches/${agenceId}/counters`);
       $('agence').textContent = `${agence.name} · ${agence.organizationName}`;
       $('choix-guichet').replaceChildren(...guichets.map(g => new Option(`Guichet ${g.number}`, g.id)));
       await choisirGuichet(Number(lire('dawri.guichet')));
@@ -254,30 +270,30 @@
     }
 
     // ---------- Actions ----------
-    $('choix-guichet').addEventListener('change', e => choisirGuichet(Number(e.target.value)));
+    $('choix-guichet').addEventListener('change', e => choisirGuichet(Number(e.target.value)).catch(erreurPersonnel));
 
     document.querySelectorAll('#segments button').forEach(b => b.addEventListener('click', async () => {
       const chemin = { OPEN: 'open', PAUSED: 'pause', CLOSED: 'close' }[b.dataset.etat];
-      const g = await action(Dawri.api(`/api/counters/${guichet.id}/${chemin}`, { method: 'POST' }));
+      const g = await action(DawriPersonnel.api(`/api/counters/${guichet.id}/${chemin}`, { method: 'POST' }));
       if (g) { guichet = g; guichets = guichets.map(x => x.id === g.id ? g : x); afficherGuichet(); }
     }));
 
     $('appeler').addEventListener('click', async () => {
-      const t = await action(Dawri.api(`/api/counters/${guichet.id}/call-next`, { method: 'POST' }));
+      const t = await action(DawriPersonnel.api(`/api/counters/${guichet.id}/call-next`, { method: 'POST' }));
       if (t) { enCours = t; afficherEnCours(); }
     });
     $('servir').addEventListener('click', async () => {
-      if (await action(Dawri.api(`/api/tickets/${enCours.id}/serve`, { method: 'POST' }))) { enCours = null; afficherEnCours(); }
+      if (await action(DawriPersonnel.api(`/api/tickets/${enCours.id}/serve`, { method: 'POST' }))) { enCours = null; afficherEnCours(); }
     });
     $('absent').addEventListener('click', async () => {
-      if (await action(Dawri.api(`/api/tickets/${enCours.id}/no-show`, { method: 'POST' }))) { enCours = null; afficherEnCours(); }
+      if (await action(DawriPersonnel.api(`/api/tickets/${enCours.id}/no-show`, { method: 'POST' }))) { enCours = null; afficherEnCours(); }
     });
     $('rappeler').addEventListener('click', async () => {
-      const t = await action(Dawri.api(`/api/tickets/${enCours.id}/recall`, { method: 'POST' }));
+      const t = await action(DawriPersonnel.api(`/api/tickets/${enCours.id}/recall`, { method: 'POST' }));
       if (t) { enCours = t; afficherEnCours(); }
     });
     $('transferer').addEventListener('click', async () => {
-      const t = await action(Dawri.api(`/api/tickets/${enCours.id}/transfer`,
+      const t = await action(DawriPersonnel.api(`/api/tickets/${enCours.id}/transfer`,
         { method: 'POST', body: JSON.stringify({ serviceTypeId: Number($('vers').value) }) }));
       if (t) { enCours = null; afficherEnCours(); }
     });
@@ -286,7 +302,7 @@
     setInterval(() => { if (enCours) $('ec-depuis').textContent = depuis(enCours.calledAt); }, 1000);
     setInterval(() => { if (agence) afficherFile(); }, 30000);
 
-    demarrer();
+    demarrer().catch(erreurPersonnel);
   </script>
 </body>
 </html>

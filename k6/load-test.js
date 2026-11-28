@@ -7,7 +7,9 @@
  *
  * 1. Lancer l'application avec le profil « charge » (base dawri_charge, 20 guichets ouverts) :
  *        mvnw spring-boot:run -Dspring-boot.run.profiles=charge
- * 2. Lancer le test :
+ * 2. Créer un agent et un responsable dans la base de charge via un compte administrateur.
+ *    Obtenir leurs jetons via /api/auth/login, puis définir K6_AGENT_TOKEN et K6_RESPONSABLE_TOKEN.
+ * 3. Lancer le test :
  *        k6 run k6/load-test.js
  *
  * Seuils (le test échoue s'ils ne sont pas tenus) : 95 % des prises de ticket et des appels en moins de 500 ms,
@@ -20,6 +22,8 @@ import exec from 'k6/execution';
 
 const BASE = __ENV.BASE_URL || 'http://localhost:8080';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const AGENT_HEADERS = { Authorization: `Bearer ${__ENV.K6_AGENT_TOKEN}` };
+const RESPONSABLE_HEADERS = { Authorization: `Bearer ${__ENV.K6_RESPONSABLE_TOKEN}` };
 
 const ticketsCrees = new Counter('tickets_crees');
 const ticketsAppeles = new Counter('tickets_appeles');
@@ -61,11 +65,19 @@ export const options = {
 
 /** Avant le test : l'agence de charge, ses services et ses guichets. */
 export function setup() {
+  if (!__ENV.K6_AGENT_TOKEN || !__ENV.K6_RESPONSABLE_TOKEN) {
+    throw new Error('Définissez K6_AGENT_TOKEN et K6_RESPONSABLE_TOKEN avant le test');
+  }
   for (let id = 1; id <= 10; id++) {
     const r = http.get(`${BASE}/api/branches/${id}`);
     if (r.status === 200 && r.json('name') === 'Agence de charge') {
       const services = r.json('services').map(s => s.id);
-      const guichets = http.get(`${BASE}/api/branches/${id}/counters`).json().map(g => g.id);
+      const compteurs = http.get(`${BASE}/api/branches/${id}/counters`, { headers: AGENT_HEADERS });
+      const stats = http.get(`${BASE}/api/stats/live?branchId=${id}`, { headers: RESPONSABLE_HEADERS });
+      if (compteurs.status !== 200 || stats.status !== 200) {
+        throw new Error(`Jetons refusés : accès agent ${compteurs.status}, accès responsable ${stats.status}`);
+      }
+      const guichets = compteurs.json().map(g => g.id);
       return { agenceId: id, services, guichets };
     }
   }
@@ -98,7 +110,8 @@ export function agent(data) {
   const guichet = data.guichets[exec.scenario.iterationInTest % data.guichets.length];
   const fin = Date.now() + 200 * 1000;
   while (Date.now() < fin) {
-    const appel = http.post(`${BASE}/api/counters/${guichet}/call-next`, null, { tags: { name: 'appeler le suivant' } });
+    const appel = http.post(`${BASE}/api/counters/${guichet}/call-next`, null,
+      { headers: AGENT_HEADERS, tags: { name: 'appeler le suivant' } });
     dureeAppel.add(appel.timings.duration);
     check(appel, { 'appel traité (200, ou 404 si file vide)': x => x.status === 200 || x.status === 404 });
     if (appel.status === 404) {
@@ -112,14 +125,17 @@ export function agent(data) {
     }
     ticketsAppeles.add(1);
     sleep(0.3 + Math.random() * 0.7);   // le passage au guichet, très accéléré
-    const servi = http.post(`${BASE}/api/tickets/${appel.json('id')}/serve`, null, { tags: { name: 'servir' } });
+    const servi = http.post(`${BASE}/api/tickets/${appel.json('id')}/serve`, null,
+      { headers: AGENT_HEADERS, tags: { name: 'servir' } });
     if (check(servi, { 'ticket servi (200)': x => x.status === 200 })) ticketsServis.add(1);
   }
 }
 
 /** Après le test : les chiffres du serveur, à comparer avec les compteurs de k6. */
 export function teardown(data) {
-  const stats = http.get(`${BASE}/api/stats/live?branchId=${data.agenceId}`).json();
+  const reponse = http.get(`${BASE}/api/stats/live?branchId=${data.agenceId}`, { headers: RESPONSABLE_HEADERS });
+  if (reponse.status !== 200) throw new Error(`Statistiques indisponibles (${reponse.status})`);
+  const stats = reponse.json();
   console.log(`Serveur : ${stats.servedToday} servis, ${stats.waiting} en attente, ${stats.called} appelés, `
     + `attente réelle moyenne ${stats.avgWaitSeconds} s`);
 }

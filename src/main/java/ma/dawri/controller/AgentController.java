@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Endpoints de l'agent de guichet : état du guichet, appel et issue du passage.
- * Accès public pour l'instant (DevSecurityConfig) ; réservé au rôle AGENT avec la sécurité JWT d'Adnan.
+ * Accès réservé au rôle AGENT.
  */
 @RestController
 @RequestMapping("/api")
