@@ -5,6 +5,7 @@ import ma.dawri.controller.AgentController;
 import ma.dawri.controller.AuthController;
 import ma.dawri.controller.BranchController;
 import ma.dawri.controller.LiveStatsController;
+import ma.dawri.controller.PushNotificationController;
 import ma.dawri.controller.StaffController;
 import ma.dawri.controller.TicketController;
 import ma.dawri.dto.ComptePersonnel;
@@ -20,8 +21,10 @@ import ma.dawri.service.ActionLogService;
 import ma.dawri.service.CounterService;
 import ma.dawri.service.LiveStatsService;
 import ma.dawri.service.QueueBroadcastService;
+import ma.dawri.service.PushNotificationService;
 import ma.dawri.service.TicketService;
 import ma.dawri.service.UserService;
+import ma.dawri.service.push.WebPushClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,17 +42,21 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({AgentController.class, AuthController.class, BranchController.class,
         LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class,
-        ActionLogController.class, AppointmentController.class})
+        ActionLogController.class, AppointmentController.class, PushNotificationController.class})
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "dawri.jwt.secret=${random.value}${random.value}")
 class StaffSecurityTest {
@@ -66,6 +73,8 @@ class StaffSecurityTest {
     @MockitoBean private AdminService admin;
     @MockitoBean private ActionLogService journal;
     @MockitoBean private AppointmentService appointments;
+    @MockitoBean private PushNotificationService notifications;
+    @MockitoBean private WebPushClient push;
 
     @BeforeEach
     void preparer() {
@@ -79,6 +88,25 @@ class StaffSecurityTest {
         mvc.perform(delete("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
         mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void lesNotificationsSActiventAvecLeLienCitoyenSansJetonDuPersonnel() throws Exception {
+        when(push.actif()).thenReturn(true);
+        when(push.clePublique()).thenReturn("cle-publique");
+        mvc.perform(get("/api/push/config")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.publicKey").value("cle-publique"))
+                .andExpect(jsonPath("$.privateKey").doesNotExist());
+        mvc.perform(put("/api/tickets/jeton-citoyen/push-subscription").contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/tickets/jeton-citoyen/push-subscription").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"endpoint":"https://fcm.googleapis.com/push","p256dh":"%s","auth":"%s","language":"ar"}
+                                """.formatted("A".repeat(87), "A".repeat(22))))
+                .andExpect(status().isNoContent());
+        verify(notifications).abonner(eq("jeton-citoyen"), any());
     }
 
     @Test

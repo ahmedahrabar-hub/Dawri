@@ -51,6 +51,8 @@ public class SecurityConfig {
                                 "/api/branches/*/qr", "/api/tickets/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/tickets").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/tickets/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/push/config").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/tickets/*/push-subscription").permitAll()
                         .requestMatchers("/api/**").denyAll()
                         .anyRequest().permitAll())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, entree), UsernamePasswordAuthenticationFilter.class)
