@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawri · journal des actions</title>
+  <link rel="stylesheet" href="css/dawri.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="journal.html">Dawri</a>
+    <div class="outils"><a class="lien-discret" id="administration" href="admin.html" hidden>Administration</a><a class="lien-discret" href="login.html">Mon compte</a></div>
+  </header>
+  <main class="page">
+    <h1>Journal des actions</h1>
+    <p class="notice" id="erreur" role="alert" hidden></p>
+    <section class="carte" id="journal" hidden>
+      <form id="filtres" class="admin-form" method="get">
+        <div class="champ"><label for="agence">Agence</label><select id="agence" name="branchId"><option value="">Toutes les agences</option></select></div>
+        <div class="champ"><label for="personnel">Personnel</label><select id="personnel" name="actorId"><option value="">Tout le personnel</option></select></div>
+        <div class="champ"><label for="action">Action</label><select id="action" name="action"><option value="">Toutes les actions</option></select></div>
+        <div class="champ"><label for="debut">À partir du</label><input id="debut" name="from" type="datetime-local"></div>
+        <div class="champ"><label for="fin">Avant le</label><input id="fin" name="until" type="datetime-local"></div>
+        <div class="admin-actions"><button class="bouton" type="submit">Filtrer</button><button class="bouton-secondaire" type="reset">Réinitialiser</button></div>
+      </form>
+      <p id="resultat" role="status"></p>
+      <div class="admin-table"><table>
+        <thead><tr><th>Date</th><th>Personnel</th><th>Rôle</th><th>Action</th><th>Cible</th><th>Agence</th><th>Détails</th></tr></thead>
+        <tbody id="lignes"></tbody>
+      </table></div>
+      <div class="admin-actions">
+        <button class="bouton-secondaire" id="precedente" type="button" disabled>Page précédente</button>
+        <span id="page"></span>
+        <button class="bouton-secondaire" id="suivante" type="button" disabled>Page suivante</button>
+      </div>
+    </section>
+  </main>
+  <script src="js/commun.js"></script>
+  <script src="js/personnel.js"></script>
+  <script src="js/journal.js"></script>
+</body>
+</html>

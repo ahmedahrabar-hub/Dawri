@@ -58,8 +58,8 @@ test("L'agence choisie est conservée pour l'agent", async () => {
   assert.equal(await connexion('AGENT', '?agence=3', false), 'agent.html?agence=3');
 });
 
-test('Le responsable conserve sa page de compte', async () => {
-  assert.equal(await connexion('RESPONSABLE', '', false), undefined);
+test('Le responsable rejoint le journal des actions', async () => {
+  assert.equal(await connexion('RESPONSABLE', '', false), 'journal.html');
 });
 
 test('Mon compte reste accessible après connexion', async () => {
