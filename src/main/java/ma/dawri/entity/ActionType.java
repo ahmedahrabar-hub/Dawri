@@ -17,5 +17,6 @@ public enum ActionType {
     TRANSFERT,
     OUVERTURE,
     PAUSE,
-    FERMETURE
+    FERMETURE,
+    POINTAGE_RENDEZ_VOUS
 }
