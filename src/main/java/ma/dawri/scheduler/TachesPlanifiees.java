@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import ma.dawri.entity.Branch;
 import ma.dawri.repository.BranchRepository;
 import ma.dawri.service.TicketService;
+import ma.dawri.service.AppointmentService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -39,6 +40,12 @@ public class TachesPlanifiees {
 
     private final TicketService ticketService;
     private final BranchRepository branchRepository;
+    private final AppointmentService appointmentService;
+
+    @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
+    public void absencesRendezVous() {
+        appointmentService.marquerAbsences();
+    }
 
     /** Délai sans réponse après l'appel avant de marquer le citoyen absent. */
     @Value("${dawri.absence-minutes:5}")

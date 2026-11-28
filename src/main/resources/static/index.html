@@ -20,7 +20,7 @@
       </svg>
       Dawri
     </a>
-    <button class="langue" type="button">عربي</button>
+    <div class="outils"><a class="lien-discret" id="rendez-vous" href="appointment.html" data-i18n="rdv.titre">Prendre rendez-vous</a><button class="langue" type="button">عربي</button></div>
   </header>
 
   <main class="page" id="page">
@@ -100,6 +100,7 @@
   <script>
     const params = new URLSearchParams(location.search);
     const agenceId = Number(params.get('agence')) || 1;
+    document.getElementById('rendez-vous').href = `appointment.html?agence=${agenceId}`;
     const qr = params.get('qr');   // signature du QR code scanné à l'entrée de l'agence (facultative)
     let agence = null;          // dernière réponse de /api/branches/{id}
     let choisi = null;          // id du service choisi

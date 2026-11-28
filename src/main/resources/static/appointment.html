@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <meta name="referrer" content="same-origin">
+  <title>Dawri — rendez-vous</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/dawri.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="index.html" id="accueil">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <path fill="#1d5fd6" d="M6 5h22a3 3 0 0 1 3 3v6a3 3 0 0 0 0 6v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 0 0-6V8a3 3 0 0 1 3-3Z"/>
+        <path fill="#fff" d="M11 11h7.5a6 6 0 0 1 0 12H11Zm3.2 3.2v5.6h4.2a2.8 2.8 0 0 0 0-5.6Z"/>
+      </svg>
+      Dawri
+    </a>
+    <button class="langue" type="button">عربي</button>
+  </header>
+  <main class="page page-personnel">
+    <h1 data-i18n="rdv.titre">Prendre rendez-vous</h1>
+    <p class="sous" id="agence"></p>
+    <p class="notice" id="erreur" role="alert" hidden></p>
+    <a class="mon-ticket" id="memoire" hidden data-i18n="rdv.mon">Mon rendez-vous</a>
+    <form class="carte formulaire-personnel" id="reservation" method="post" novalidate hidden>
+      <div class="champ"><label for="service" data-i18n="rdv.service">Service</label><select id="service" required></select></div>
+      <div class="champ"><label for="date" data-i18n="rdv.date">Date</label><input id="date" type="date" required></div>
+      <div class="champ"><label for="creneau" data-i18n="rdv.creneau">Créneau disponible</label><select id="creneau" required></select></div>
+      <p class="sous" id="aucun" data-i18n="rdv.vide" hidden>Aucun créneau disponible pour cette date.</p>
+      <div class="champ"><label for="telephone" data-i18n="form.tel">Téléphone (facultatif)</label><input id="telephone" type="tel" maxlength="10" inputmode="numeric" autocomplete="tel" dir="ltr"></div>
+      <button class="bouton" id="reserver" type="submit" data-i18n="rdv.reserver" disabled>Réserver</button>
+    </form>
+    <section class="carte formulaire-personnel" id="confirmation" hidden>
+      <h2 id="statut" role="status"></h2>
+      <p id="service-confirme"></p>
+      <p id="horaire"></p>
+      <p data-i18n="rdv.conserver">Conservez ce lien pour consulter, annuler et présenter votre rendez-vous.</p>
+      <div class="champ"><label for="lien" data-i18n="rdv.lien">Lien du rendez-vous</label><input id="lien" readonly dir="ltr"></div>
+      <a class="bouton" id="ticket" data-i18n="rdv.ticket" hidden>Voir mon ticket</a>
+      <button class="bouton-secondaire" id="annuler" type="button" data-i18n="rdv.annuler" hidden>Annuler le rendez-vous</button>
+      <a class="lien-discret" id="nouveau" data-i18n="rdv.nouveau">Prendre un autre rendez-vous</a>
+    </section>
+    <p class="sous" data-i18n="rdv.regles">Heure du Maroc. Annulation jusqu’à une heure avant. Présentez ce lien à l’agent entre 15 minutes avant et 15 minutes après le rendez-vous.</p>
+  </main>
+  <script src="js/commun.js"></script>
+  <script src="js/appointments.js"></script>
+</body>
+</html>

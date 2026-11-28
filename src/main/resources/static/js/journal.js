@@ -5,10 +5,10 @@
     MODIFICATION: 'Modification', DESACTIVATION: 'Désactivation', REACTIVATION: 'Réactivation',
     AFFECTATION: 'Affectation', DEBLOCAGE: 'Déblocage', CHANGEMENT_MOT_DE_PASSE: 'Changement de mot de passe',
     APPEL: 'Appel', SERVI: 'Ticket servi', ABSENT: 'Absent', RAPPEL: 'Rappel', TRANSFERT: 'Transfert',
-    OUVERTURE: 'Ouverture', PAUSE: 'Pause', FERMETURE: 'Fermeture'
+    OUVERTURE: 'Ouverture', PAUSE: 'Pause', FERMETURE: 'Fermeture', POINTAGE_RENDEZ_VOUS: 'Pointage du rendez-vous'
   };
   const roles = { AGENT: 'Agent', RESPONSABLE: 'Responsable', ADMINISTRATEUR: 'Administrateur' };
-  const cibles = { COMPTE: 'Compte', AGENCE: 'Agence', SERVICE: 'Service', GUICHET: 'Guichet', TICKET: 'Ticket' };
+  const cibles = { COMPTE: 'Compte', AGENCE: 'Agence', SERVICE: 'Service', GUICHET: 'Guichet', TICKET: 'Ticket', RENDEZ_VOUS: 'Rendez-vous' };
   let agences = new Map();
   let page = 0;
   let totalPages = 0;

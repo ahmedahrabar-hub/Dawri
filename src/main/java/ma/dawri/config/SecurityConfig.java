@@ -40,6 +40,10 @@ public class SecurityConfig {
                             .hasAnyRole("RESPONSABLE", "ADMINISTRATEUR")
                         .requestMatchers("/api/admin/**", "/api/branches/*/qr").hasRole("ADMINISTRATEUR")
                         .requestMatchers("/api/stats/live").hasRole("RESPONSABLE")
+                        .requestMatchers("/api/agent/appointments/*/check-in").hasRole("AGENT")
+                        .requestMatchers(HttpMethod.GET, "/api/appointments/slots", "/api/appointments/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/appointments").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/appointments/*").permitAll()
                         .requestMatchers("/api/counters/**", "/api/branches/*/counters", "/api/services/*/queue",
                                 "/api/tickets/*/serve", "/api/tickets/*/no-show", "/api/tickets/*/recall",
                                 "/api/tickets/*/transfer").hasRole("AGENT")
