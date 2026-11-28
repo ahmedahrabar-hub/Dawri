@@ -77,6 +77,8 @@
           <div class="ligne"><dt data-i18n="ticket.pris">Pris à</dt><dd id="d-pris">—</dd></div>
           <div class="ligne"><dt data-i18n="ticket.priorite">Priorité</dt><dd id="d-prio">—</dd></div>
         </dl>
+        <button class="bouton-secondaire" type="button" id="activer-push" hidden data-i18n="push.activer">Activer les notifications</button>
+        <p id="etat-push" role="status" hidden></p>
         <button class="lien-annuler" type="button" id="annuler" hidden data-i18n="ticket.annuler">Annuler mon ticket</button>
       </aside>
     </div>
@@ -89,9 +91,11 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
   <script src="js/commun.js"></script>
+  <script src="js/ticket-push.js"></script>
   <script>
     const jeton = new URLSearchParams(location.search).get('t') || (Dawri.memoire.lire() || {}).token;
     const $ = id => document.getElementById(id);
+    const push = DawriPush.creer(jeton, $('activer-push'), $('etat-push'));
     const MAX_POINTS = 24;
     let ticket = null;
     let connecte = false;
@@ -125,6 +129,7 @@
       $('bloc-appel').hidden = !appele;
       $('bloc-fin').hidden = attend || appele;
       $('annuler').hidden = !attend;
+      push.afficher(attend);
 
       if (attend) {
         const n = ticket.position ?? 0;

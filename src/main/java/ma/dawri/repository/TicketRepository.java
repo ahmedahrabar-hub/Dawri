@@ -31,6 +31,10 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     /** Retrouve un ticket grâce au lien secret du citoyen. */
     Optional<Ticket> findByAccessToken(String accessToken);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.accessToken = :token")
+    Optional<Ticket> findByAccessTokenForUpdate(String token);
+
     /**
      * Numéros déjà distribués aujourd'hui avec ce préfixe dans l'agence, y compris les tickets
      * transférés depuis vers un autre service : un ticket transféré garde son numéro (B001),
