@@ -153,6 +153,7 @@ public class UserService {
             case RESPONSABLE -> new Responsable(email, hash, organization);
             case ADMINISTRATEUR -> new Administrateur(email, hash, organization);
         };
+        if (Boolean.FALSE.equals(request.active())) user.modifierCompte(email, false);
         try {
             return ComptePersonnel.of(userRepository.saveAndFlush(user));
         } catch (DataIntegrityViolationException e) {
