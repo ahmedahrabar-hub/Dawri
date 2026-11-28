@@ -40,6 +40,7 @@
       <a class="lien-discret" id="espace-agent" href="agent.html" hidden>Ouvrir l'espace agent</a>
       <a class="lien-discret" id="espace-admin" href="admin.html" hidden>Ouvrir l'administration</a>
       <a class="lien-discret" id="journal" href="journal.html" hidden>Journal des actions</a>
+      <a class="lien-discret" id="tableau-de-bord" href="dashboard.html" hidden>Tableau de bord</a>
       <form class="formulaire-personnel" id="changement" method="post">
         <h2>Changer mon mot de passe</h2>
         <div class="champ">
@@ -76,6 +77,7 @@
       $('espace-agent').hidden = compte?.role !== 'AGENT';
       $('espace-admin').hidden = compte?.role !== 'ADMINISTRATEUR';
       $('journal').hidden = compte?.role !== 'ADMINISTRATEUR' && compte?.role !== 'RESPONSABLE';
+      $('tableau-de-bord').hidden = compte?.role !== 'RESPONSABLE';
       $('identite').textContent = compte ? `${compte.email} · ${roles[compte.role]}` : '';
     }
 

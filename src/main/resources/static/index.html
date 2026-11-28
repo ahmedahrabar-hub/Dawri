@@ -48,6 +48,7 @@
         <section class="carte journee" aria-labelledby="titre-journee">
           <h2 id="titre-journee" data-i18n="journee.titre">Aujourd'hui à l'agence</h2>
           <p class="resume" id="journee-resume"></p>
+          <p><a class="lien-discret" id="voir-affluence" href="heatmap.html" data-i18n="stats.affluence">Affluence habituelle</a></p>
           <div class="horaires" id="journee-horaires" aria-hidden="true" dir="ltr">
             <span class="piste"></span>
             <span class="ouvert" id="journee-ouvert"></span>
@@ -101,6 +102,7 @@
     const params = new URLSearchParams(location.search);
     const agenceId = Number(params.get('agence')) || 1;
     document.getElementById('rendez-vous').href = `appointment.html?agence=${agenceId}`;
+    document.getElementById('voir-affluence').href = `heatmap.html?agence=${agenceId}`;
     const qr = params.get('qr');   // signature du QR code scanné à l'entrée de l'agence (facultative)
     let agence = null;          // dernière réponse de /api/branches/{id}
     let choisi = null;          // id du service choisi
