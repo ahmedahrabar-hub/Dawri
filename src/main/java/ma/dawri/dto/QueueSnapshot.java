@@ -3,8 +3,7 @@ package ma.dawri.dto;
 import java.util.List;
 
 /**
- * État complet de la file d'un service, envoyé à chaque changement
- * (aux agents, et à la page d'accueil du citoyen qui affiche l'attente du moment).
+ * État de la file d'un service. Le canal public reçoit les indicateurs et une liste vide.
  *
  * @param openCounters    nombre de guichets ouverts pour ce service
  * @param nextWaitSeconds attente d'un ticket qui serait pris maintenant (null si aucun guichet ouvert)
@@ -18,4 +17,7 @@ public record QueueSnapshot(
         Integer nextWaitSeconds,
         List<AgentTicketResponse> waiting
 ) {
+    public QueueSnapshot sansTickets() {
+        return new QueueSnapshot(serviceTypeId, serviceName, waitingCount, openCounters, nextWaitSeconds, List.of());
+    }
 }

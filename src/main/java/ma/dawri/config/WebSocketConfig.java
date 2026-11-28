@@ -15,7 +15,8 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  * Le navigateur ouvre UNE connexion sur /ws, puis s'abonne aux « topics » qui l'intéressent :
  *   /topic/branch/{id}/display  : écran de la salle (ticket appelé → guichet)
  *   /topic/branch/{id}/stats    : tableau de bord du responsable de l'organisation
- *   /topic/service/{id}/queue   : file d'un service, pour les agents
+ *   /topic/service/{id}/queue       : indicateurs publics d'un service
+ *   /topic/agent/service/{id}/queue : file détaillée pour les agents affectés au service
  *   /topic/ticket/{jeton}       : position et état du ticket, pour le citoyen
  *
  * Le serveur pousse les messages : plus besoin de recharger la page ni d'interroger l'API toutes les secondes.

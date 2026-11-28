@@ -319,9 +319,10 @@ const Dawri = (() => {
   }
 
   // ---------------- Temps réel ----------------
-  function connecter(surConnexion, surEtat) {
+  function connecter(surConnexion, surEtat, connectHeaders = {}) {
     const client = new StompJs.Client({
       brokerURL: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`,
+      connectHeaders,
       reconnectDelay: 3000,
       onConnect: () => { surEtat(true); surConnexion(client); },
       onWebSocketClose: () => surEtat(false)
