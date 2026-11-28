@@ -6,6 +6,7 @@ import ma.dawri.entity.Branch;
 import ma.dawri.repository.BranchRepository;
 import ma.dawri.service.TicketService;
 import ma.dawri.service.AppointmentService;
+import ma.dawri.service.StatsAggregationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -41,6 +42,21 @@ public class TachesPlanifiees {
     private final TicketService ticketService;
     private final BranchRepository branchRepository;
     private final AppointmentService appointmentService;
+    private final StatsAggregationService statistiques;
+
+    @Scheduled(initialDelay = 15_000)
+    @Scheduled(cron = "0 15 1 * * *", zone = "Africa/Casablanca")
+    public void agregerStatistiques() {
+        LocalDate aujourdHui = LocalDate.now(FUSEAU);
+        LocalDate debut = aujourdHui.minusDays(StatsAggregationService.JOURS_HISTORIQUE);
+        for (Branch agence : branchRepository.findAll()) {
+            try {
+                statistiques.agreger(agence.getId(), debut, aujourdHui);
+            } catch (RuntimeException e) {
+                log.error("Échec de l'agrégation des statistiques de l'agence {}", agence.getId(), e);
+            }
+        }
+    }
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void absencesRendezVous() {
