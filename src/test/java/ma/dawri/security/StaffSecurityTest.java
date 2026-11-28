@@ -13,6 +13,8 @@ import ma.dawri.entity.Role;
 import ma.dawri.service.BranchService;
 import ma.dawri.service.AdminService;
 import ma.dawri.controller.AdminController;
+import ma.dawri.controller.ActionLogController;
+import ma.dawri.service.ActionLogService;
 import ma.dawri.service.CounterService;
 import ma.dawri.service.LiveStatsService;
 import ma.dawri.service.QueueBroadcastService;
@@ -44,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({AgentController.class, AuthController.class, BranchController.class,
-        LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class})
+        LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class, ActionLogController.class})
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "dawri.jwt.secret=${random.value}${random.value}")
 class StaffSecurityTest {
@@ -59,6 +61,7 @@ class StaffSecurityTest {
     @MockitoBean private BranchService branches;
     @MockitoBean private LiveStatsService stats;
     @MockitoBean private AdminService admin;
+    @MockitoBean private ActionLogService journal;
 
     @BeforeEach
     void preparer() {
@@ -72,6 +75,21 @@ class StaffSecurityTest {
         mvc.perform(delete("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
         mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void leJournalEstEnLectureSeulePourResponsableEtAdministrateur() throws Exception {
+        mvc.perform(get("/api/action-logs")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/action-logs").header(HttpHeaders.AUTHORIZATION, jeton(Role.AGENT)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/action-logs").header(HttpHeaders.AUTHORIZATION, jeton(Role.RESPONSABLE)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/action-logs/options").header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/action-logs/1").header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/action-logs").header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
+                .andExpect(status().isForbidden());
     }
 
     @Test

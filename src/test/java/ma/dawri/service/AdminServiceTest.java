@@ -48,7 +48,7 @@ class AdminServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final TicketRepository tickets = mock(TicketRepository.class);
     private final AdminService service = new AdminService(branches, organizations, services, counters, users,
-            tickets, mock(ApplicationEventPublisher.class));
+            tickets, mock(ApplicationEventPublisher.class), mock(ActionLogService.class));
     private final ComptePersonnel admin = new ComptePersonnel(1L, "admin@dawri.test", Role.ADMINISTRATEUR, 1L);
     private final Organization organisation = new Organization("Organisation de test");
     private final Branch agence = new Branch("Agence", "Adresse", LocalTime.of(8, 0), LocalTime.of(17, 0), organisation);

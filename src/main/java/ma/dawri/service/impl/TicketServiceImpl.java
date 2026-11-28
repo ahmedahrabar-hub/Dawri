@@ -8,6 +8,7 @@ import ma.dawri.dto.TicketResponse;
 import ma.dawri.dto.TransferRequest;
 import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.Branch;
+import ma.dawri.entity.ActionType;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.ServiceType;
 import ma.dawri.entity.Ticket;
@@ -24,6 +25,7 @@ import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.security.QrSigningService;
 import ma.dawri.service.TicketService;
+import ma.dawri.service.ActionLogService;
 import ma.dawri.service.WaitTimeService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -58,6 +60,7 @@ public class TicketServiceImpl implements TicketService {
     private final TicketMapper ticketMapper;
     private final WaitTimeService waitTimeService;
     private final QrSigningService qrSigningService;
+    private final ActionLogService journal;
 
     /** Publie un TicketEvent ; QueueBroadcastService le diffuse en temps réel après le commit. */
     private final ApplicationEventPublisher events;
@@ -178,6 +181,8 @@ public class TicketServiceImpl implements TicketService {
         // 5. Transition WAITING → CALLED (règle dans l'entité).
         //    Pas besoin de save() : Hibernate enregistre la modification au commit (dirty checking).
         ticket.call(counter);
+        journal.enregistrerCourant(ActionType.APPEL, "TICKET", ticket.getId(),
+                ticket.getServiceType().getBranch().getId(), "Guichet " + counterId);
 
         log.info("Ticket {} appelé au guichet {}", ticket.getNumber(), counter.getNumber());
         events.publishEvent(TicketEvent.of(ticket.getId(), Type.CALLED));
@@ -197,6 +202,8 @@ public class TicketServiceImpl implements TicketService {
         }
 
         log.info("Ticket {} servi en {} s", ticket.getNumber(), duree);
+        journal.enregistrerCourant(ActionType.SERVI, "TICKET", ticket.getId(),
+                ticket.getServiceType().getBranch().getId(), null);
         events.publishEvent(TicketEvent.of(ticket.getId(), Type.SERVED));
         return ticketMapper.toAgentResponse(ticket);
     }
@@ -206,6 +213,8 @@ public class TicketServiceImpl implements TicketService {
     public AgentTicketResponse markNoShow(Long ticketId) {
         Ticket ticket = trouverPourAgent(ticketId);
         ticket.markNoShow();   // CALLED → NO_SHOW (ne compte pas dans la durée moyenne)
+        journal.enregistrerCourant(ActionType.ABSENT, "TICKET", ticket.getId(),
+                ticket.getServiceType().getBranch().getId(), null);
         log.info("Ticket {} marqué absent", ticket.getNumber());
         events.publishEvent(TicketEvent.of(ticket.getId(), Type.NO_SHOW));
         return ticketMapper.toAgentResponse(ticket);
@@ -216,6 +225,8 @@ public class TicketServiceImpl implements TicketService {
     public AgentTicketResponse recall(Long ticketId) {
         Ticket ticket = trouverPourAgent(ticketId);
         ticket.recall();   // reste CALLED, calledAt remis à maintenant
+        journal.enregistrerCourant(ActionType.RAPPEL, "TICKET", ticket.getId(),
+                ticket.getServiceType().getBranch().getId(), null);
         log.info("Ticket {} rappelé", ticket.getNumber());
         events.publishEvent(TicketEvent.of(ticket.getId(), Type.RECALLED));
         return ticketMapper.toAgentResponse(ticket);
@@ -240,6 +251,8 @@ public class TicketServiceImpl implements TicketService {
         }
 
         ticket.transferTo(destination);   // → WAITING dans le nouveau service, createdAt conservé
+        journal.enregistrerCourant(ActionType.TRANSFERT, "TICKET", ticket.getId(), destination.getBranch().getId(),
+                "Service " + actuel.getId() + " vers " + destination.getId());
         log.info("Ticket {} transféré de « {} » vers « {} »",
                 ticket.getNumber(), actuel.getName(), destination.getName());
         events.publishEvent(new TicketEvent(ticket.getId(), Type.TRANSFERRED, actuel.getId()));

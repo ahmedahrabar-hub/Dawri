@@ -11,6 +11,7 @@ import ma.dawri.dto.AdminUserRequest;
 import ma.dawri.dto.AdminUserResponse;
 import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.entity.Agent;
+import ma.dawri.entity.ActionType;
 import ma.dawri.entity.Branch;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.Role;
@@ -49,6 +50,7 @@ public class AdminService {
     private final UserRepository users;
     private final TicketRepository tickets;
     private final ApplicationEventPublisher events;
+    private final ActionLogService journal;
 
     @Transactional(readOnly = true)
     public List<AdminBranchResponse> agences(ComptePersonnel admin) {
@@ -62,13 +64,16 @@ public class AdminService {
             throw new BusinessRuleException("L'heure de fermeture doit suivre l'heure d'ouverture");
         }
         Branch branch = id == null ? new Branch() : agence(admin, id);
+        ActionType action = actionConfiguration(id, branch.isActive(), request.active());
         if (id == null) branch.setOrganization(organizations.getReferenceById(org));
         branch.setName(request.name().strip());
         branch.setAddress(request.address());
         branch.setOpeningTime(request.openingTime());
         branch.setClosingTime(request.closingTime());
         branch.setActive(request.active());
-        return AdminBranchResponse.of(branches.saveAndFlush(branch));
+        branches.saveAndFlush(branch);
+        journal.enregistrer(admin, action, "AGENCE", branch.getId(), branch.getId(), null);
+        return AdminBranchResponse.of(branch);
     }
 
     public List<AdminServiceResponse> services(ComptePersonnel admin, Long branchId) {
@@ -85,12 +90,14 @@ public class AdminService {
         boolean doublon = services.findByBranchIdOrderByIdAsc(branchId).stream()
                 .anyMatch(s -> !Objects.equals(s.getId(), id) && s.getPrefix().equals(request.prefix()));
         if (doublon) throw new BusinessRuleException("Cette lettre est déjà utilisée dans l'agence");
+        ActionType action = actionConfiguration(id, service.isActive(), request.active());
         service.setBranch(branch);
         service.setName(request.name().strip());
         service.setPrefix(request.prefix());
         service.setAvgServiceSeconds(request.avgServiceSeconds());
         service.setActive(request.active());
         services.saveAndFlush(service);
+        journal.enregistrer(admin, action, "SERVICE", service.getId(), branchId, null);
         counters.findByBranchIdOrderByNumberAsc(branchId)
                 .forEach(counter -> events.publishEvent(new CounterEvent(counter.getId())));
         return AdminServiceResponse.of(service);
@@ -119,6 +126,7 @@ public class AdminService {
                 || selection.stream().anyMatch(s -> !Objects.equals(s.getBranch().getId(), branchId))) {
             throw new BusinessRuleException("Les services doivent appartenir à cette agence");
         }
+        ActionType action = actionConfiguration(id, counter.isActive(), request.active());
         var anciensServices = counter.getServices().stream().map(ServiceType::getId)
                 .collect(java.util.stream.Collectors.toSet());
         counter.setBranch(branch);
@@ -128,6 +136,7 @@ public class AdminService {
         counter.setServices(new HashSet<>(selection));
         counter.setActive(request.active());
         counters.saveAndFlush(counter);
+        journal.enregistrer(admin, action, "GUICHET", counter.getId(), branchId, null);
         events.publishEvent(new CounterEvent(counter.getId(), anciensServices));
         return AdminCounterResponse.of(counter);
     }
@@ -142,9 +151,12 @@ public class AdminService {
         if (Objects.equals(admin.id(), id) && !request.active()) {
             throw new BusinessRuleException("Vous ne pouvez pas désactiver votre propre compte");
         }
+        ActionType action = actionConfiguration(id, user.isActive(), request.active());
         user.modifierCompte(request.email().strip().toLowerCase(Locale.ROOT), request.active());
         if (!request.active() && user instanceof Agent agent) agent.setCounter(null);
-        return AdminUserResponse.of(users.saveAndFlush(user));
+        users.saveAndFlush(user);
+        journal.enregistrer(admin, action, "COMPTE", id, null, null);
+        return AdminUserResponse.of(user);
     }
 
     public AdminUserResponse affecter(ComptePersonnel admin, Long userId, Long counterId) {
@@ -166,7 +178,11 @@ public class AdminService {
             }
         }
         agent.setCounter(counter);
-        return AdminUserResponse.of(users.saveAndFlush(agent));
+        users.saveAndFlush(agent);
+        journal.enregistrer(admin, ActionType.AFFECTATION, "COMPTE", userId,
+                counter == null ? null : counter.getBranch().getId(),
+                counterId == null ? "Sans affectation" : "Guichet " + counterId);
+        return AdminUserResponse.of(agent);
     }
 
     public void verifierAgence(ComptePersonnel admin, Long branchId) {
@@ -186,5 +202,11 @@ public class AdminService {
     private Long organisation(ComptePersonnel admin) {
         if (admin.role() != Role.ADMINISTRATEUR) throw new AccessDeniedException("Accès administrateur requis");
         return admin.organizationId();
+    }
+
+    private ActionType actionConfiguration(Long id, boolean ancienEtat, boolean actif) {
+        if (id == null) return ActionType.CREATION;
+        if (ancienEtat == actif) return ActionType.MODIFICATION;
+        return actif ? ActionType.REACTIVATION : ActionType.DESACTIVATION;
     }
 }
