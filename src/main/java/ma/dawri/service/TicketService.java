@@ -1,9 +1,13 @@
 package ma.dawri.service;
 
 import ma.dawri.dto.AgentTicketResponse;
+import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.dto.CounterTicketResponse;
+import ma.dawri.dto.CreateCounterTicketRequest;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.dto.TransferRequest;
+import ma.dawri.entity.Agent;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,6 +25,9 @@ public interface TicketService {
      * Le numéro (A001, A002...) est attribué par service et par jour.
      */
     TicketResponse create(CreateTicketRequest request);
+
+    /** Appelé après contrôle de l'affectation du guichet dans AgentWorkspaceService. */
+    CounterTicketResponse createAuGuichet(CreateCounterTicketRequest request, ComptePersonnel agent);
 
     /** Renvoie le ticket du citoyen avec sa position actuelle dans la file. */
     TicketResponse getByToken(String accessToken);
@@ -42,6 +49,8 @@ public interface TicketService {
 
     /** CALLED → SERVED, et mise à jour de la durée moyenne du service. */
     AgentTicketResponse serve(Long ticketId);
+
+    AgentTicketResponse serve(Long ticketId, Agent agent);
 
     /** CALLED → NO_SHOW : le citoyen ne s'est pas présenté. */
     AgentTicketResponse markNoShow(Long ticketId);

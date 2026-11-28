@@ -7,6 +7,7 @@ import ma.dawri.dto.AppointmentSlotsResponse;
 import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.dto.CreateAppointmentRequest;
 import ma.dawri.service.AppointmentService;
+import ma.dawri.service.AgentWorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class AppointmentController {
     private final AppointmentService service;
+    private final AgentWorkspaceService agents;
 
     @GetMapping("/api/appointments/slots")
     public ResponseEntity<AppointmentSlotsResponse> slots(@RequestParam Long serviceTypeId, @RequestParam LocalDate date) {
@@ -47,6 +49,6 @@ public class AppointmentController {
 
     @PostMapping("/api/agent/appointments/{token}/check-in")
     public ResponseEntity<AppointmentResponse> checkIn(@AuthenticationPrincipal ComptePersonnel agent, @PathVariable String token) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.checkIn(agent, token));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(agents.pointer(agent, token));
     }
 }

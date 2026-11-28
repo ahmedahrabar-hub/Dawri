@@ -23,6 +23,7 @@ public record AgentTicketResponse(
         Integer counterNumber,
         Instant createdAt,
         Instant calledAt,
-        Instant queueRank
+        Instant queueRank,
+        Long serviceTypeId
 ) {
 }

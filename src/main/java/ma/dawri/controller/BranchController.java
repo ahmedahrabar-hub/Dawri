@@ -9,7 +9,7 @@ import ma.dawri.dto.CounterResponse;
 import ma.dawri.dto.DisplayMessage;
 import ma.dawri.dto.QrResponse;
 import ma.dawri.service.BranchService;
-import ma.dawri.service.CounterService;
+import ma.dawri.service.AgentWorkspaceService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,7 +26,7 @@ import java.util.List;
 public class BranchController {
 
     private final BranchService branchService;
-    private final CounterService counterService;
+    private final AgentWorkspaceService agents;
     private final AdminService adminService;
 
     /** L'agence et ses services, avec le nombre de personnes en attente et l'attente estimée. */
@@ -51,9 +51,9 @@ public class BranchController {
         return branchService.qrCode(branchId);
     }
 
-    /** Les guichets de l'agence, pour que l'agent choisisse le sien. */
+    /** Le guichet de l'agent dans cette agence. */
     @GetMapping("/{branchId}/counters")
-    public List<CounterResponse> counters(@PathVariable Long branchId) {
-        return counterService.listByBranch(branchId);
+    public List<CounterResponse> counters(@AuthenticationPrincipal ComptePersonnel agent, @PathVariable Long branchId) {
+        return agents.guichets(agent, branchId);
     }
 }

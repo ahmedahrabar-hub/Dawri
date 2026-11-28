@@ -51,7 +51,8 @@ public class TicketMapper {
                 numeroGuichet(ticket),
                 ticket.getCreatedAt(),
                 ticket.getCalledAt(),
-                ticket.getQueueRank()
+                ticket.getQueueRank(),
+                ticket.getServiceType().getId()
         );
     }
 

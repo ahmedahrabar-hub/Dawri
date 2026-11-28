@@ -20,6 +20,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT a FROM Agent a WHERE a.counter.id = :counterId")
     Optional<ma.dawri.entity.Agent> findAgentByCounterId(@Param("counterId") Long counterId);
 
+    @Query("""
+            SELECT (COUNT(a) > 0) FROM Agent a JOIN a.counter c JOIN c.services s
+            WHERE a.id = :agentId AND a.active = true AND a.organization.id = :organizationId
+              AND c.active = true AND c.branch.active = true AND c.branch.organization.id = :organizationId
+              AND s.id = :serviceId AND s.active = true AND s.branch.id = c.branch.id
+            """)
+    boolean agentAutorisePourFile(Long agentId, Long organizationId, Long serviceId);
+
     boolean existsByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
