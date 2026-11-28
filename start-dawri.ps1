@@ -44,11 +44,15 @@ if ([string]::IsNullOrWhiteSpace($env:DAWRI_JWT_SECRET)) {
 if ([string]::IsNullOrWhiteSpace($env:DAWRI_ADMIN_EMAIL)) {
     $env:DAWRI_ADMIN_EMAIL = 'admin@dawri.test'
 }
-if ([string]::IsNullOrEmpty($env:DAWRI_ADMIN_PASSWORD)) {
-    $env:DAWRI_ADMIN_PASSWORD = Read-Password 'Mot de passe Dawri pour admin@dawri.test (8 caracteres minimum, creation au premier lancement)'
-}
-if ($env:DAWRI_ADMIN_PASSWORD.Length -lt 8) {
-    throw 'Le mot de passe administrateur doit contenir au moins 8 caracteres.'
+while ([string]::IsNullOrWhiteSpace($env:DAWRI_ADMIN_PASSWORD) -or
+        $env:DAWRI_ADMIN_PASSWORD.Length -lt 8 -or
+        [System.Text.Encoding]::UTF8.GetByteCount($env:DAWRI_ADMIN_PASSWORD) -gt 72) {
+    $env:DAWRI_ADMIN_PASSWORD = Read-Password "Mot de passe Dawri pour $env:DAWRI_ADMIN_EMAIL (8 caracteres minimum, 72 octets maximum)"
+    if ([string]::IsNullOrWhiteSpace($env:DAWRI_ADMIN_PASSWORD) -or
+            $env:DAWRI_ADMIN_PASSWORD.Length -lt 8 -or
+            [System.Text.Encoding]::UTF8.GetByteCount($env:DAWRI_ADMIN_PASSWORD) -gt 72) {
+        Write-Host 'Mot de passe invalide. Saisissez au moins 8 caracteres et au maximum 72 octets.'
+    }
 }
 
 Write-Host 'Construction de Dawri...'
