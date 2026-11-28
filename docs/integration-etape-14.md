@@ -11,7 +11,7 @@
 ## Rendez-vous
 
 - Les fermetures et jours fériés de l'étape D doivent être vérifiés dans la réservation de rendez-vous et la création de tickets.
-- La purge des téléphones de l'étape H devra couvrir `Appointment.phone` et `Ticket.phone`.
+- La purge efface `Appointment.phone` et `Ticket.phone` après 30 jours à partir de la collecte. Le téléphone copié lors d’un pointage conserve la date de collecte du rendez-vous.
 - Le pointage utilise `TicketService.create` avec la priorité `PRIORITAIRE` et conserve ses règles de téléphone et d'horaires. La source reste celle de cette méthode. Le point d'accès de source `GUICHET` appartient à l'étape 14.
 
 ## Statistiques

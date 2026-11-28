@@ -56,7 +56,8 @@ public class Appointment {
     @Column(unique = true, length = 100)
     private String slotKey;
 
-    @Column(length = 20)
+    /** Après la création, seule la purge modifie cette colonne. */
+    @Column(length = 20, updatable = false)
     private String phone;
 
     @Enumerated(EnumType.STRING)

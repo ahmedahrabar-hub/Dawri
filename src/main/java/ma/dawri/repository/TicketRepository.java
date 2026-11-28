@@ -153,6 +153,15 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     /** Tickets d'un numéro de téléphone dans ces états (anti-abus : tickets actifs par téléphone). */
     long countByPhoneAndStatusIn(String phone, Collection<TicketStatus> statuts);
 
+    /** Le pointage ne prolonge pas la conservation du numéro collecté à la réservation. */
+    @Modifying
+    @Query("""
+            UPDATE Ticket t SET t.phone = null WHERE t.phone IS NOT NULL
+              AND (t.createdAt <= :limite OR EXISTS (SELECT a.id FROM Appointment a
+                   WHERE a.ticket = t AND a.createdAt <= :limite))
+            """)
+    int purgerTelephones(Instant limite);
+
     /** Nombre de tickets d'un service dans un état donné (ex. combien attendent). */
     long countByServiceTypeIdAndStatus(Long serviceTypeId, TicketStatus status);
 
