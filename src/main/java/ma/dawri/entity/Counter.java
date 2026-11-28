@@ -17,6 +17,7 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import ma.dawri.exception.BusinessRuleException;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -60,20 +61,21 @@ public class Counter {
         this.branch = branch;
     }
 
-
+    /** Ouvre le guichet (depuis l'état fermé ou en pause). */
     public void open() {
         status = CounterStatus.OPEN;
     }
 
-
+    /** Met le guichet en pause : seulement s'il est ouvert. */
     public void pause() {
         if (status != CounterStatus.OPEN) {
-            throw new IllegalStateException("Seul un guichet ouvert peut être mis en pause");
+            throw new BusinessRuleException(
+                    "Seul un guichet ouvert peut être mis en pause (guichet " + number + " : " + status + ")");
         }
         status = CounterStatus.PAUSED;
     }
 
-
+    /** Ferme le guichet. */
     public void close() {
         status = CounterStatus.CLOSED;
     }

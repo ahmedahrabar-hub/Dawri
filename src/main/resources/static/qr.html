@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawri · QR code de l'agence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;600&family=Manrope:wght@500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <style>
+    /* Affiche à imprimer (A4) et coller à l'entrée de l'agence. */
+    body { margin: 0; background: #f3f5f7; color: #1b1d1f; font-family: "Manrope", "IBM Plex Sans Arabic", system-ui, sans-serif; }
+    .affiche {
+      max-width: 620px; margin: 32px auto; padding: 48px 40px; background: #fff; border-radius: 24px;
+      display: grid; justify-items: center; gap: 20px; text-align: center;
+    }
+    h1 { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+    .ar { font-family: "IBM Plex Sans Arabic", sans-serif; font-size: 26px; font-weight: 600; margin: 0; }
+    #qr svg { width: 320px; height: 320px; }
+    .lien { font-size: 13px; color: #5c6064; word-break: break-all; margin: 0; }
+    .agence { font-size: 20px; font-weight: 600; margin: 0; color: #1d5fd6; }
+    button { height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: #1d5fd6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    @media print { body { background: #fff; } .affiche { margin: 0 auto; } button { display: none; } }
+  </style>
+</head>
+<body>
+  <main class="affiche">
+    <p class="agence" id="agence">Dawri</p>
+    <h1>Scannez pour prendre votre ticket</h1>
+    <p class="ar" lang="ar" dir="rtl">امسح الرمز لأخذ تذكرتك</p>
+    <div id="qr" aria-label="QR code de prise de ticket"></div>
+    <p class="lien" id="lien"></p>
+    <button type="button" onclick="print()">Imprimer l'affiche</button>
+  </main>
+  <script>
+    const agenceId = Number(new URLSearchParams(location.search).get('agence')) || 1;
+    fetch(`/api/branches/${agenceId}/qr`).then(r => r.json()).then(q => {
+      const url = location.origin + q.path;
+      const code = qrcode(0, 'M');
+      code.addData(url);
+      code.make();
+      document.getElementById('qr').innerHTML = code.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+      document.getElementById('lien').textContent = url;
+      document.getElementById('agence').textContent = q.branchName;
+    });
+  </script>
+</body>
+</html>

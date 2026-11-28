@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawri · écran de la salle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;600&family=Manrope:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    /* Écran de la salle : lu de loin, sur un téléviseur. Le dernier appel occupe un champ cobalt entier ;
+       les appels précédents restent visibles à côté pour ceux qui ont regardé ailleurs. Libellés en français et en arabe. */
+    :root {
+      --ground: #f3f5f7; --surface: #ffffff; --text: #1b1d1f; --muted: #5c6064; --rule: #eceef1;
+      --accent: #1d5fd6; --accent-ink: #ffffff; --accent-soft: #dcf1ff;
+      --font: "Manrope", "IBM Plex Sans Arabic", system-ui, sans-serif;
+      --pad: clamp(16px, 3vw, 48px);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; background: var(--ground); color: var(--text); font-family: var(--font);
+      font-variant-numeric: tabular-nums; display: grid; grid-template-rows: 1fr auto; overflow: hidden;
+    }
+    h1, h2, p { margin: 0; }
+    .ecran { display: grid; grid-template-columns: 3fr 2fr; gap: var(--pad); padding: var(--pad); min-height: 0; }
+
+    .appel {
+      background: var(--accent); color: var(--accent-ink); border-radius: 32px;
+      padding: clamp(24px, 4vw, 64px); display: grid; align-content: space-between; gap: 24px; min-height: 0;
+    }
+    .appel .libelle { font-size: clamp(18px, 2vw, 32px); font-weight: 500; opacity: .9; }
+    .appel h1 { font-size: clamp(96px, 16vw, 260px); font-weight: 600; line-height: .9; letter-spacing: -0.04em; }
+    .appel .vers { display: flex; align-items: baseline; gap: clamp(12px, 2vw, 32px); flex-wrap: wrap; }
+    .appel .vers span { font-size: clamp(22px, 2.6vw, 44px); font-weight: 500; }
+    .appel .vers strong { font-size: clamp(72px, 10vw, 170px); line-height: .9; font-weight: 600; letter-spacing: -0.03em; }
+    .appel .service { font-size: clamp(18px, 1.8vw, 28px); opacity: .9; }
+    .appel.nouveau { animation: signal 1.2s ease 2; }
+    @keyframes signal { 50% { transform: scale(1.015); background: #174ead; } }
+
+    .precedents { background: var(--surface); border-radius: 32px; padding: clamp(20px, 3vw, 48px); min-height: 0; overflow: hidden; }
+    .precedents h2 { font-size: clamp(20px, 2vw, 32px); font-weight: 600; margin-bottom: 12px; }
+    .liste { list-style: none; margin: 0; padding: 0; }
+    .liste li {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+      padding: clamp(12px, 1.6vw, 24px) 0; border-top: 2px solid var(--rule);
+      font-size: clamp(28px, 3.4vw, 56px); font-weight: 600;
+    }
+    .liste li:first-child { border-top: 0; }
+    .liste .g { color: var(--muted); font-weight: 500; font-size: .7em; }
+    .liste .vide { font-size: clamp(18px, 1.6vw, 24px); color: var(--muted); font-weight: 500; }
+
+    .bandeau {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 0 var(--pad) var(--pad); font-size: clamp(16px, 1.4vw, 22px); color: var(--muted);
+    }
+    .bandeau #agence { color: var(--text); font-weight: 600; }
+    .heure { font-size: clamp(22px, 2.2vw, 36px); color: var(--text); font-weight: 600; }
+
+    .son {
+      position: fixed; inset: auto var(--pad) calc(var(--pad) + 64px) auto;
+      height: 56px; padding: 0 24px; border: 0; border-radius: 999px;
+      background: var(--text); color: #fff; font: inherit; font-weight: 600; font-size: 18px; cursor: pointer;
+    }
+    .son:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    [lang="ar"] { font-family: "IBM Plex Sans Arabic", var(--font); }
+
+    @media (max-width: 860px) {
+      body { overflow: auto; }
+      .ecran { grid-template-columns: 1fr; }
+      .bandeau { font-size: 15px; }
+      .consigne { display: grid; gap: 4px; }
+      .consigne .sep { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { .appel.nouveau { animation: none; } }
+  </style>
+</head>
+<body>
+  <main class="ecran">
+    <section class="appel" id="appel" aria-live="assertive">
+      <p class="libelle">Ticket appelé · <span lang="ar">التذكرة المنادى عليها</span></p>
+      <h1 id="numero">—</h1>
+      <div>
+        <p class="vers"><span>Guichet · <span lang="ar">الشباك</span></span> <strong id="guichet">—</strong></p>
+        <p class="service" id="service"></p>
+      </div>
+    </section>
+
+    <section class="precedents" aria-labelledby="titre-precedents">
+      <h2 id="titre-precedents">Derniers appels · <span lang="ar">آخر النداءات</span></h2>
+      <ul class="liste" id="liste"></ul>
+    </section>
+  </main>
+
+  <footer class="bandeau">
+    <span class="consigne"><span id="agence">Dawri</span><span class="sep"> · </span><span>Prenez votre ticket sur votre téléphone</span><span class="sep"> · </span><span lang="ar">خذ تذكرتك من هاتفك</span></span>
+    <span class="heure" id="heure"></span>
+  </footer>
+
+  <button class="son" id="son" type="button">Activer l'annonce sonore</button>
+
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <script src="js/commun.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const agenceId = Number(new URLSearchParams(location.search).get('agence')) || 1;
+    let appels = [];        // du plus récent au plus ancien
+    let sonActif = false;
+    let audio = null;
+
+    function afficher(nouveau) {
+      const [dernier, ...avant] = appels;
+      if (dernier) {
+        $('numero').textContent = dernier.number;
+        $('guichet').textContent = dernier.counterNumber ?? '—';
+        $('service').textContent = dernier.serviceName + (dernier.rappel ? ' · rappel' : '');
+      }
+      const lignes = avant.slice(0, 5).map(a => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span></span><span class="g"></span>';
+        li.children[0].textContent = a.number;
+        li.children[1].textContent = `guichet ${a.counterNumber ?? '—'}`;
+        return li;
+      });
+      if (lignes.length === 0) {
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="vide">Les appels précédents s\'afficheront ici.</span>';
+        lignes.push(li);
+      }
+      $('liste').replaceChildren(...lignes);
+      if (nouveau) {
+        const carte = $('appel');
+        carte.classList.remove('nouveau');
+        void carte.offsetWidth;            // relance l'animation
+        carte.classList.add('nouveau');
+      }
+    }
+
+    // ---------- Son : un carillon à deux notes, puis l'annonce en français et en arabe ----------
+    function carillon() {
+      if (!audio) return;
+      [[660, 0], [880, 0.35]].forEach(([freq, debut]) => {
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, audio.currentTime + debut);
+        g.gain.exponentialRampToValueAtTime(0.25, audio.currentTime + debut + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + debut + 0.6);
+        o.connect(g).connect(audio.destination);
+        o.start(audio.currentTime + debut);
+        o.stop(audio.currentTime + debut + 0.65);
+      });
+    }
+
+    function dire(texte, langue) {
+      if (!window.speechSynthesis) return;
+      const voix = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(langue));
+      if (!voix && langue !== 'fr') return;   // pas de voix arabe installée : on n'annonce qu'en français
+      const u = new SpeechSynthesisUtterance(texte);
+      u.lang = voix ? voix.lang : 'fr-FR';
+      if (voix) u.voice = voix;
+      u.rate = 0.9;
+      speechSynthesis.speak(u);
+    }
+
+    function annoncer(a) {
+      if (!sonActif) return;
+      carillon();
+      const lettre = a.number.replace(/[0-9]/g, '');
+      const chiffre = parseInt(a.number.replace(/\D/g, ''), 10);
+      setTimeout(() => {
+        dire(`Ticket ${lettre} ${chiffre}, guichet ${a.counterNumber}`, 'fr');
+        dire(`التذكرة ${lettre} ${chiffre}، الشباك ${a.counterNumber}`, 'ar');
+      }, 900);
+    }
+
+    $('son').addEventListener('click', () => {
+      // Les navigateurs n'autorisent le son qu'après un geste de l'utilisateur : un clic à l'installation de l'écran
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      sonActif = true;
+      $('son').hidden = true;
+      carillon();
+    });
+
+    // ---------- Heure et données ----------
+    function horloge() {
+      $('heure').textContent = new Date().toLocaleTimeString('fr-FR',
+        { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit' });
+    }
+    horloge();
+    setInterval(horloge, 10000);
+
+    async function demarrer() {
+      try {
+        const agence = await Dawri.api(`/api/branches/${agenceId}`);
+        $('agence').textContent = agence.name;
+        appels = await Dawri.api(`/api/branches/${agenceId}/calls`);
+      } catch { /* l'écran reste affiché ; la connexion temps réel réessaie seule */ }
+      afficher(false);
+      if (!window.StompJs) return;
+      Dawri.connecter(client => {
+        client.subscribe(`/topic/branch/${agenceId}/display`, m => {
+          const a = JSON.parse(m.body);
+          // Un rappel remplace l'appel du même ticket au lieu de l'ajouter deux fois
+          appels = [a, ...appels.filter(x => x.number !== a.number)].slice(0, 6);
+          afficher(true);
+          annoncer(a);
+        });
+      }, () => {});
+    }
+    demarrer();
+  </script>
+</body>
+</html>

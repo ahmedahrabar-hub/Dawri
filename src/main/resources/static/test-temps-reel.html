@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawri — test temps réel</title>
+  <!-- Page de DÉVELOPPEMENT : vérifie la diffusion WebSocket/STOMP. Les vraies pages arrivent aux étapes 9 et 10. -->
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #f4f5f7; color: #1d2433; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .etat { font-size: 13px; margin-bottom: 12px; }
+    .ok { color: #1a7f37; } .ko { color: #c62828; }
+    .barre { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .barre input { width: 70px; padding: 4px; }
+    .barre input.long { width: 360px; }
+    button { padding: 6px 10px; border: 1px solid #b8c0cc; background: #fff; border-radius: 6px; cursor: pointer; }
+    .colonnes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .carte { background: #fff; border-radius: 8px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); min-height: 300px; }
+    .carte h2 { font-size: 15px; margin: 0 0 4px; }
+    .carte .topic { font-family: monospace; font-size: 11px; color: #6b7385; margin-bottom: 8px; }
+    .grand { font-size: 28px; font-weight: 700; text-align: center; margin: 12px 0; }
+    .log { font-family: monospace; font-size: 11px; white-space: pre-wrap; max-height: 260px; overflow: auto; border-top: 1px solid #e3e6eb; padding-top: 6px; }
+    .log div { padding: 3px 0; border-bottom: 1px dashed #e3e6eb; }
+    @media (max-width: 900px) { .colonnes { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Dawri — test temps réel (WebSocket / STOMP)</h1>
+  <div class="etat" id="etat">Connexion…</div>
+
+  <div class="barre">
+    Agence <input id="agence" value="1">
+    Service <input id="service" value="1">
+    Jeton citoyen <input id="jeton" class="long" placeholder="rempli automatiquement par « Prendre un ticket »">
+    <button onclick="abonner()">S'abonner</button>
+  </div>
+  <div class="barre">
+    <button onclick="prendreTicket()">1. Prendre un ticket</button>
+    Guichet <input id="guichet" value="1">
+    <button onclick="action('/api/counters/' + val('guichet') + '/open')">Ouvrir le guichet</button>
+    <button onclick="action('/api/counters/' + val('guichet') + '/pause')">Mettre en pause</button>
+    <button onclick="appeler()">2. Appeler le suivant</button>
+    <button onclick="servir()">3. Servir le ticket appelé</button>
+  </div>
+
+  <div class="colonnes">
+    <div class="carte">
+      <h2>📺 Écran de la salle</h2>
+      <div class="topic" id="t-display"></div>
+      <div class="grand" id="ecran">—</div>
+      <div class="log" id="log-display"></div>
+    </div>
+    <div class="carte">
+      <h2>🧑‍💼 File du service (agent)</h2>
+      <div class="topic" id="t-queue"></div>
+      <div class="grand" id="file">—</div>
+      <div class="log" id="log-queue"></div>
+    </div>
+    <div class="carte">
+      <h2>📱 Ticket du citoyen</h2>
+      <div class="topic" id="t-ticket"></div>
+      <div class="grand" id="citoyen">—</div>
+      <div class="log" id="log-ticket"></div>
+    </div>
+  </div>
+
+<script>
+  const val = id => document.getElementById(id).value.trim();
+  const heure = () => new Date().toLocaleTimeString('fr-FR');
+  let abonnements = [];
+  let dernierAppele = null;
+
+  const client = new StompJs.Client({
+    brokerURL: `ws://${location.host}/ws`,
+    reconnectDelay: 3000,
+    onConnect: () => { etat('Connecté à /ws', true); abonner(); },
+    onWebSocketClose: () => etat('Déconnecté — reconnexion…', false)
+  });
+  client.activate();
+
+  function etat(texte, ok) {
+    const e = document.getElementById('etat');
+    e.textContent = texte; e.className = 'etat ' + (ok ? 'ok' : 'ko');
+  }
+
+  function journal(id, objet) {
+    const div = document.createElement('div');
+    div.textContent = heure() + '  ' + JSON.stringify(objet);
+    const log = document.getElementById(id);
+    log.prepend(div);
+  }
+
+  function abonner() {
+    if (!client.connected) return;
+    abonnements.forEach(a => a.unsubscribe());
+    abonnements = [];
+
+    const tDisplay = `/topic/branch/${val('agence')}/display`;
+    const tQueue = `/topic/service/${val('service')}/queue`;
+    document.getElementById('t-display').textContent = tDisplay;
+    document.getElementById('t-queue').textContent = tQueue;
+
+    abonnements.push(client.subscribe(tDisplay, m => {
+      const d = JSON.parse(m.body);
+      document.getElementById('ecran').textContent = `${d.number} → guichet ${d.counterNumber}${d.rappel ? ' (rappel)' : ''}`;
+      journal('log-display', d);
+    }));
+    abonnements.push(client.subscribe(tQueue, m => {
+      const q = JSON.parse(m.body);
+      document.getElementById('file').textContent = `${q.waitingCount} en attente · ${q.openCounters} guichet(s)`;
+      journal('log-queue', { attente: q.waitingCount, guichetsOuverts: q.openCounters, ordre: q.waiting.map(t => t.number) });
+    }));
+
+    if (val('jeton')) {
+      const tTicket = `/topic/ticket/${val('jeton')}`;
+      document.getElementById('t-ticket').textContent = tTicket;
+      abonnements.push(client.subscribe(tTicket, m => {
+        const t = JSON.parse(m.body);
+        document.getElementById('citoyen').textContent = t.status === 'WAITING'
+          ? `${t.number} · position ${t.position} · ${t.estimatedWaitLabel}`
+          : `${t.number} · ${t.status}${t.counterNumber ? ' · guichet ' + t.counterNumber : ''}`;
+        journal('log-ticket', { number: t.number, status: t.status, position: t.position,
+                                attente: t.estimatedWaitSeconds, libelle: t.estimatedWaitLabel, guichet: t.counterNumber });
+      }));
+    }
+  }
+
+  async function appelApi(url, corps) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: corps ? JSON.stringify(corps) : null
+    });
+    const json = await r.json();
+    if (!r.ok) alert(`${r.status} : ${json.message}`);
+    return r.ok ? json : null;
+  }
+
+  async function prendreTicket() {
+    const t = await appelApi('/api/tickets', { serviceTypeId: Number(val('service')), priority: 'NORMAL' });
+    if (t) {
+      document.getElementById('jeton').value = t.accessToken;
+      abonner();
+      document.getElementById('citoyen').textContent = `${t.number} · position ${t.position} · ${t.estimatedWaitLabel}`;
+    }
+  }
+
+  async function action(url) { await appelApi(url); }
+
+  async function appeler() {
+    const t = await appelApi(`/api/counters/${val('guichet')}/call-next`);
+    if (t) dernierAppele = t.id;
+  }
+
+  async function servir() {
+    if (!dernierAppele) { alert("Aucun ticket appelé depuis cette page"); return; }
+    await appelApi(`/api/tickets/${dernierAppele}/serve`);
+    dernierAppele = null;
+  }
+</script>
+</body>
+</html>

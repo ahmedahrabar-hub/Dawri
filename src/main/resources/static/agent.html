@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <title>Dawri · espace agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/dawri.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="agent.html">
+      <svg viewBox="0 0 34 34" aria-hidden="true">
+        <path fill="#1d5fd6" d="M6 5h22a3 3 0 0 1 3 3v6a3 3 0 0 0 0 6v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 0 0-6V8a3 3 0 0 1 3-3Z"/>
+        <path fill="#fff" d="M11 11h7.5a6 6 0 0 1 0 12H11Zm3.2 3.2v5.6h4.2a2.8 2.8 0 0 0 0-5.6Z"/>
+      </svg>
+      Dawri
+    </a>
+    <div class="outils">
+      <a class="lien-discret" href="display.html" target="_blank" rel="noopener">Écran de la salle</a>
+      <label class="sr-only" for="choix-guichet">Mon guichet</label>
+      <select id="choix-guichet"></select>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="tete-agent">
+      <div>
+        <h1 id="titre">Guichet</h1>
+        <p class="sous" id="sous-titre"></p>
+      </div>
+      <div class="segments" role="group" aria-label="État du guichet" id="segments">
+        <button type="button" data-etat="OPEN" aria-pressed="false">Ouvert</button>
+        <button type="button" data-etat="PAUSED" aria-pressed="false">En pause</button>
+        <button type="button" data-etat="CLOSED" aria-pressed="false">Fermé</button>
+      </div>
+    </div>
+
+    <p class="notice" id="erreur" role="alert" hidden></p>
+
+    <div class="grille">
+      <section aria-labelledby="titre-passage">
+        <h2 class="sr-only" id="titre-passage">Passage en cours</h2>
+
+        <!-- Aucun ticket en cours : l'action principale est d'appeler le suivant -->
+        <div class="libre" id="libre">
+          <p class="grand">Aucun ticket en cours</p>
+          <p><span class="compte" id="compte-attente">0</span> <span id="compte-lib">personnes en attente pour vos services</span></p>
+          <p id="prochain"></p>
+          <button class="bouton" type="button" id="appeler">Appeler le suivant</button>
+          <p id="raison" hidden></p>
+        </div>
+
+        <!-- Un ticket est appelé à ce guichet -->
+        <div class="en-cours" id="en-cours" hidden>
+          <div class="haut">
+            <span id="ec-service"></span>
+            <span class="pill" id="ec-prio" hidden>Prioritaire</span>
+          </div>
+          <p class="numero" id="ec-numero"></p>
+          <p class="depuis">Appelé depuis <strong id="ec-depuis">0 s</strong></p>
+          <div class="actions">
+            <button class="bouton" type="button" id="servir">Servi</button>
+            <button class="bouton-secondaire" type="button" id="absent">Absent</button>
+            <button class="bouton-secondaire" type="button" id="rappeler">Rappeler</button>
+          </div>
+          <div class="transfert">
+            <div class="champ">
+              <label for="vers">Transférer vers</label>
+              <select id="vers"></select>
+            </div>
+            <button class="bouton-secondaire" type="button" id="transferer">Transférer</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="carte file-agent" aria-labelledby="titre-file">
+        <h2 id="titre-file">File d'attente <span id="file-total"></span></h2>
+        <ul class="lignes" id="lignes"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="pied">
+    <span id="agence"></span>
+    <span class="direct coupe" id="direct">Reconnexion…</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <script src="js/commun.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const agenceId = Number(new URLSearchParams(location.search).get('agence')) || 1;
+    const MAX_LIGNES = 8;
+
+    let agence = null;       // services de l'agence (id, nom, préfixe)
+    let guichets = [];       // guichets de l'agence
+    let guichet = null;      // le guichet de cet agent
+    let enCours = null;      // ticket appelé à ce guichet
+    const files = {};        // file de chaque service du guichet : serviceId → QueueSnapshot
+    let client = null;
+    let abonnements = [];
+
+    const ETATS = { OPEN: 'ouvert', PAUSED: 'en pause', CLOSED: 'fermé' };
+
+    function lire(cle) { try { return localStorage.getItem(cle); } catch { return null; } }
+    function ecrire(cle, v) { try { localStorage.setItem(cle, v); } catch { /* rien */ } }
+
+    function duree(secondes) {
+      const s = Math.max(0, Math.round(secondes));
+      if (s < 60) return `${s} s`;
+      const m = Math.floor(s / 60);
+      if (m < 60) return `${m} min ${String(s % 60).padStart(2, '0')} s`;
+      return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+    }
+    function depuis(iso) { return duree((Date.now() - new Date(iso).getTime()) / 1000); }
+    function serviceParNom(nom) { return agence.services.find(s => s.name === nom); }
+
+    function erreur(message) {
+      $('erreur').textContent = message;
+      $('erreur').hidden = !message;
+    }
+
+    async function action(promesse) {
+      erreur('');
+      try { return await promesse; }
+      catch (e) { erreur(e.message || 'Le serveur ne répond pas.'); return null; }
+    }
+
+    // ---------- Affichage ----------
+    function afficherGuichet() {
+      $('titre').textContent = `Guichet ${guichet.number}`;
+      $('sous-titre').textContent = `${guichet.services.join(' · ')} · ${ETATS[guichet.status]}`;
+      document.title = `Guichet ${guichet.number} · Dawri`;
+      document.querySelectorAll('#segments button').forEach(b =>
+        b.setAttribute('aria-pressed', String(b.dataset.etat === guichet.status)));
+
+      const ouvert = guichet.status === 'OPEN';
+      $('appeler').disabled = !ouvert;
+      $('raison').hidden = ouvert;
+      $('raison').textContent = ouvert ? '' : `Le guichet est ${ETATS[guichet.status]} : ouvrez-le pour appeler.`;
+
+      // Transfert : vers les autres services de l'agence
+      $('vers').replaceChildren(...agence.services.map(s => new Option(`${s.prefix} · ${s.name}`, s.id)));
+    }
+
+    function afficherEnCours() {
+      const occupe = !!enCours;
+      $('libre').hidden = occupe;
+      $('en-cours').hidden = !occupe;
+      if (!occupe) return;
+      const s = serviceParNom(enCours.serviceName);
+      Dawri.appliquerTeinte($('en-cours'), s ? s.prefix : 'A');
+      $('ec-service').textContent = enCours.serviceName;
+      $('ec-numero').textContent = enCours.number;
+      $('ec-prio').hidden = enCours.priority !== 'PRIORITAIRE';
+      $('ec-prio').className = 'pill ouverte';
+      $('ec-depuis').textContent = depuis(enCours.calledAt);
+      // On propose un autre service que celui du ticket
+      if (s) [...$('vers').options].forEach(o => { o.disabled = Number(o.value) === s.id; });
+      const premier = [...$('vers').options].find(o => !o.disabled);
+      if (premier) $('vers').value = premier.value;
+    }
+
+    /** Les files des services du guichet, fusionnées dans l'ordre d'appel du serveur. */
+    function afficherFile() {
+      const tickets = Object.values(files).flatMap(q => q.waiting);
+      // Même ordre que le serveur : rang croissant (vieillissement de la priorité compris), puis identifiant
+      tickets.sort((a, b) => new Date(a.queueRank) - new Date(b.queueRank) || a.id - b.id);
+      $('compte-attente').textContent = tickets.length;
+      $('compte-lib').textContent = tickets.length === 1
+        ? 'personne en attente pour vos services' : 'personnes en attente pour vos services';
+      $('file-total').textContent = `${tickets.length} en attente`;
+      $('prochain').textContent = tickets.length
+        ? `Prochain : ${tickets[0].number} (${tickets[0].serviceName}${tickets[0].priority === 'PRIORITAIRE' ? ', prioritaire' : ''}), attend depuis ${depuis(tickets[0].createdAt)}.`
+        : 'Personne à appeler pour le moment.';
+
+      const lignes = tickets.slice(0, MAX_LIGNES).map(t => {
+        const li = document.createElement('li');
+        const s = serviceParNom(t.serviceName);
+        li.innerHTML = `<span class="puce"></span>
+          <span><span class="num"></span><span class="pill" hidden>Prioritaire</span><br><span class="svc"></span></span>
+          <span class="attendu"></span>`;
+        Dawri.appliquerTeinte(li.querySelector('.puce'), s ? s.prefix : 'A');
+        li.querySelector('.puce').textContent = s ? s.prefix : '';
+        li.querySelector('.num').textContent = t.number;
+        li.querySelector('.pill').hidden = t.priority !== 'PRIORITAIRE';
+        li.querySelector('.svc').textContent = t.serviceName;
+        li.querySelector('.attendu').textContent = `attend depuis ${depuis(t.createdAt)}`;
+        return li;
+      });
+      if (tickets.length > MAX_LIGNES) {
+        const li = document.createElement('li');
+        li.innerHTML = `<span></span><span class="reste">et ${tickets.length - MAX_LIGNES} autres</span><span></span>`;
+        lignes.push(li);
+      }
+      if (tickets.length === 0) {
+        const li = document.createElement('li');
+        li.style.display = 'block';
+        li.innerHTML = '<span class="vide">Personne n\'attend pour vos services.</span>';
+        lignes.push(li);
+      }
+      $('lignes').replaceChildren(...lignes);
+    }
+
+    // ---------- Données ----------
+    async function choisirGuichet(id) {
+      guichet = guichets.find(g => g.id === id) || guichets[0];
+      ecrire('dawri.guichet', guichet.id);
+      $('choix-guichet').value = guichet.id;
+      afficherGuichet();
+
+      // Ticket en cours (204 = aucun)
+      const r = await fetch(`/api/counters/${guichet.id}/current`);
+      enCours = r.status === 200 ? await r.json() : null;
+      afficherEnCours();
+
+      // Files des services du guichet
+      Object.keys(files).forEach(k => delete files[k]);
+      const ids = guichet.services.map(n => serviceParNom(n)).filter(Boolean).map(s => s.id);
+      await Promise.all(ids.map(async id => { files[id] = await Dawri.api(`/api/services/${id}/queue`); }));
+      afficherFile();
+      abonner();
+    }
+
+    function abonner() {
+      if (!client || !client.connected || !guichet) return;
+      abonnements.forEach(a => a.unsubscribe());
+      abonnements = Object.keys(files).map(id =>
+        client.subscribe(`/topic/service/${id}/queue`, m => {
+          const q = JSON.parse(m.body);
+          files[q.serviceTypeId] = q;
+          afficherFile();
+        }));
+    }
+
+    async function demarrer() {
+      try {
+        agence = await Dawri.api(`/api/branches/${agenceId}`);
+        guichets = await Dawri.api(`/api/branches/${agenceId}/counters`);
+      } catch (e) { erreur(e.message || 'Le serveur ne répond pas.'); return; }
+      $('agence').textContent = `${agence.name} · ${agence.organizationName}`;
+      $('choix-guichet').replaceChildren(...guichets.map(g => new Option(`Guichet ${g.number}`, g.id)));
+      await choisirGuichet(Number(lire('dawri.guichet')));
+      if (window.StompJs) {
+        client = Dawri.connecter(() => abonner(), ok => {
+          $('direct').classList.toggle('coupe', !ok);
+          $('direct').textContent = ok ? 'Mis à jour en direct' : 'Reconnexion…';
+        });
+      }
+    }
+
+    // ---------- Actions ----------
+    $('choix-guichet').addEventListener('change', e => choisirGuichet(Number(e.target.value)));
+
+    document.querySelectorAll('#segments button').forEach(b => b.addEventListener('click', async () => {
+      const chemin = { OPEN: 'open', PAUSED: 'pause', CLOSED: 'close' }[b.dataset.etat];
+      const g = await action(Dawri.api(`/api/counters/${guichet.id}/${chemin}`, { method: 'POST' }));
+      if (g) { guichet = g; guichets = guichets.map(x => x.id === g.id ? g : x); afficherGuichet(); }
+    }));
+
+    $('appeler').addEventListener('click', async () => {
+      const t = await action(Dawri.api(`/api/counters/${guichet.id}/call-next`, { method: 'POST' }));
+      if (t) { enCours = t; afficherEnCours(); }
+    });
+    $('servir').addEventListener('click', async () => {
+      if (await action(Dawri.api(`/api/tickets/${enCours.id}/serve`, { method: 'POST' }))) { enCours = null; afficherEnCours(); }
+    });
+    $('absent').addEventListener('click', async () => {
+      if (await action(Dawri.api(`/api/tickets/${enCours.id}/no-show`, { method: 'POST' }))) { enCours = null; afficherEnCours(); }
+    });
+    $('rappeler').addEventListener('click', async () => {
+      const t = await action(Dawri.api(`/api/tickets/${enCours.id}/recall`, { method: 'POST' }));
+      if (t) { enCours = t; afficherEnCours(); }
+    });
+    $('transferer').addEventListener('click', async () => {
+      const t = await action(Dawri.api(`/api/tickets/${enCours.id}/transfer`,
+        { method: 'POST', body: JSON.stringify({ serviceTypeId: Number($('vers').value) }) }));
+      if (t) { enCours = null; afficherEnCours(); }
+    });
+
+    // Le temps d'appel avance chaque seconde ; les temps d'attente de la file, toutes les 30 s
+    setInterval(() => { if (enCours) $('ec-depuis').textContent = depuis(enCours.calledAt); }, 1000);
+    setInterval(() => { if (agence) afficherFile(); }, 30000);
+
+    demarrer();
+  </script>
+</body>
+</html>

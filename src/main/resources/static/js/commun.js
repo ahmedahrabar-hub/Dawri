@@ -1,0 +1,258 @@
+/*
+ * Dawri — code commun aux pages du citoyen : langue (FR / AR), teintes des services,
+ * libellés d'attente, appels à l'API, mémoire du ticket sur le téléphone.
+ */
+const Dawri = (() => {
+
+  // ---------------- Traductions ----------------
+  const TEXTES = {
+    fr: {
+      'langue.autre': 'عربي',
+      'langue.nom': 'Afficher en arabe',
+      'accueil.titre.page': 'Dawri — prendre un ticket',
+      'ticket.titre.page': 'Dawri — votre ticket',
+      'agence.ouverte': 'Ouverte jusqu\'à {h}',
+      'agence.fermee': 'Fermée · ouvre à {h}',
+      'agence.surplace': 'Sur place (QR code)',
+      'services.titre': 'Choisissez votre service',
+      'services.attente': 'en attente',
+      'services.personne': 'personne en attente',
+      'services.personnes': 'personnes en attente',
+      'services.guichets': '{n} guichets ouverts',
+      'services.guichet': '1 guichet ouvert',
+      'services.aucun': 'Aucun guichet ouvert',
+      'journee.titre': 'Aujourd\'hui à l\'agence',
+      'journee.resume': 'Les tickets sont appelés de {a} à {b}, heure du Maroc.',
+      'journee.legende.ouvert': 'Heures d\'ouverture',
+      'journee.maintenant': 'Maintenant, {h}',
+      'form.titre': 'Votre ticket',
+      'form.choisir': 'Choisissez un service dans la liste',
+      'form.choisir.tel': 'Choisissez un service ci-dessus',
+      'form.prioritaire': 'Je suis prioritaire',
+      'form.prioritaire.aide': 'Personne âgée, femme enceinte, personne en situation de handicap',
+      'form.tel': 'Téléphone (facultatif)',
+      'form.tel.aide': '10 chiffres, par exemple 0612345678',
+      'form.bouton': 'Prendre mon ticket',
+      'form.envoi': 'Un instant…',
+      'mon.ticket': 'Votre ticket',
+      'mon.voir': 'Voir',
+      'pied.direct': 'Mis à jour en direct',
+      'pied.coupe': 'Reconnexion…',
+      'attente.moins5': 'moins de 5 min',
+      'attente.fourchette': 'environ {a} à {b} min',
+      'attente.ferme': 'Service momentanément fermé',
+      'ticket.position': 'Position',
+      'ticket.devant': 'personnes devant vous',
+      'ticket.devant1': 'personne devant vous',
+      'ticket.devant0': 'vous êtes le prochain',
+      'ticket.attente': 'Attente estimée',
+      'ticket.file': 'Votre place dans la file',
+      'ticket.vous': 'Vous',
+      'ticket.prioritaire': 'Prioritaire',
+      'ticket.appel.titre': 'C\'est votre tour',
+      'ticket.appel.guichet': 'Présentez-vous au guichet',
+      'ticket.servi.titre': 'Passage terminé',
+      'ticket.servi.texte': 'Merci de votre visite.',
+      'ticket.absent.titre': 'Vous n\'étiez pas là à l\'appel',
+      'ticket.absent.texte': 'Votre ticket a été clôturé. Vous pouvez en reprendre un.',
+      'ticket.annule.titre': 'Ticket annulé',
+      'ticket.annule.texte': 'Votre place a été libérée.',
+      'ticket.expire.titre': 'Ticket expiré',
+      'ticket.expire.texte': 'L\'agence a fermé avant votre passage. Vous pouvez reprendre un ticket.',
+      'ticket.nouveau': 'Prendre un nouveau ticket',
+      'ticket.details': 'Détails',
+      'ticket.agence': 'Agence',
+      'ticket.service': 'Service',
+      'ticket.pris': 'Pris à',
+      'ticket.priorite': 'Priorité',
+      'ticket.normal': 'Normale',
+      'ticket.annuler': 'Annuler mon ticket',
+      'ticket.annuler.confirm': 'Annuler le ticket {n} ? Vous perdrez votre place.',
+      'ticket.introuvable': 'Ce ticket est introuvable. Vérifiez le lien ou prenez un nouveau ticket.',
+      'appel.titre.onglet': 'À vous : guichet {g}',
+      'erreur.reseau': 'Le serveur ne répond pas. Réessayez dans un instant.'
+    },
+    ar: {
+      'langue.autre': 'FR',
+      'langue.nom': 'Afficher en français',
+      'accueil.titre.page': 'دوري — أخذ تذكرة',
+      'ticket.titre.page': 'دوري — تذكرتك',
+      'agence.ouverte': 'مفتوحة حتى {h}',
+      'agence.fermee': 'مغلقة · تفتح على {h}',
+      'agence.surplace': 'في عين المكان (رمز QR)',
+      'services.titre': 'اختر خدمتك',
+      'services.attente': 'في الانتظار',
+      'services.personne': 'شخص في الانتظار',
+      'services.personnes': 'أشخاص في الانتظار',
+      'services.guichets': '{n} شبابيك مفتوحة',
+      'services.guichet': 'شباك واحد مفتوح',
+      'services.aucun': 'لا يوجد شباك مفتوح',
+      'journee.titre': 'اليوم في الوكالة',
+      'journee.resume': 'تتم المناداة على التذاكر من {a} إلى {b} بتوقيت المغرب.',
+      'journee.legende.ouvert': 'ساعات العمل',
+      'journee.maintenant': 'الآن، {h}',
+      'form.titre': 'تذكرتك',
+      'form.choisir': 'اختر خدمة',
+      'form.choisir.tel': 'اختر خدمة أعلاه',
+      'form.prioritaire': 'لدي أولوية',
+      'form.prioritaire.aide': 'شخص مسن، امرأة حامل، شخص في وضعية إعاقة',
+      'form.tel': 'الهاتف (اختياري)',
+      'form.tel.aide': '10 أرقام، مثلا 0612345678',
+      'form.bouton': 'خذ تذكرتي',
+      'form.envoi': 'لحظة…',
+      'mon.ticket': 'تذكرتك',
+      'mon.voir': 'عرض',
+      'pied.direct': 'تحديث مباشر',
+      'pied.coupe': 'إعادة الاتصال…',
+      'attente.moins5': 'أقل من 5 دقائق',
+      'attente.fourchette': 'حوالي {a} إلى {b} دقيقة',
+      'attente.ferme': 'الخدمة مغلقة مؤقتًا',
+      'ticket.position': 'الترتيب',
+      'ticket.devant': 'أشخاص قبلك',
+      'ticket.devant1': 'شخص واحد قبلك',
+      'ticket.devant0': 'أنت التالي',
+      'ticket.attente': 'مدة الانتظار المتوقعة',
+      'ticket.file': 'مكانك في الطابور',
+      'ticket.vous': 'أنت',
+      'ticket.prioritaire': 'أولوية',
+      'ticket.appel.titre': 'حان دورك',
+      'ticket.appel.guichet': 'توجه إلى الشباك',
+      'ticket.servi.titre': 'انتهت معاملتك',
+      'ticket.servi.texte': 'شكرا على زيارتك.',
+      'ticket.absent.titre': 'لم تكن حاضرا عند المناداة',
+      'ticket.absent.texte': 'تم إغلاق تذكرتك. يمكنك أخذ تذكرة جديدة.',
+      'ticket.annule.titre': 'تم إلغاء التذكرة',
+      'ticket.annule.texte': 'تم تحرير مكانك.',
+      'ticket.expire.titre': 'انتهت صلاحية التذكرة',
+      'ticket.expire.texte': 'أغلقت الوكالة قبل دورك. يمكنك أخذ تذكرة جديدة.',
+      'ticket.nouveau': 'خذ تذكرة جديدة',
+      'ticket.details': 'التفاصيل',
+      'ticket.agence': 'الوكالة',
+      'ticket.service': 'الخدمة',
+      'ticket.pris': 'وقت الأخذ',
+      'ticket.priorite': 'الأولوية',
+      'ticket.normal': 'عادية',
+      'ticket.annuler': 'إلغاء تذكرتي',
+      'ticket.annuler.confirm': 'إلغاء التذكرة {n}؟ ستفقد مكانك.',
+      'ticket.introuvable': 'هذه التذكرة غير موجودة. تحقق من الرابط أو خذ تذكرة جديدة.',
+      'appel.titre.onglet': 'دورك: الشباك {g}',
+      'erreur.reseau': 'الخادم لا يستجيب. حاول بعد لحظة.'
+    }
+  };
+
+  /** Noms des services de démonstration en arabe ; les autres restent dans leur langue d'origine. */
+  const NOMS_AR = {
+    'Carte nationale': 'البطاقة الوطنية',
+    'Passeport': 'جواز السفر',
+    'Annexe Maârif': 'ملحقة المعاريف',
+    'Préfecture de Casablanca': 'عمالة الدار البيضاء'
+  };
+
+  let langue = lire('dawri.langue') || 'fr';
+
+  function lire(cle) { try { return localStorage.getItem(cle); } catch { return null; } }
+  function ecrire(cle, valeur) { try { localStorage.setItem(cle, valeur); } catch { /* navigation privée */ } }
+  function effacer(cle) { try { localStorage.removeItem(cle); } catch { /* rien */ } }
+
+  function t(cle, vars = {}) {
+    const texte = (TEXTES[langue] && TEXTES[langue][cle]) || TEXTES.fr[cle] || cle;
+    return texte.replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+  }
+
+  function nom(texte) { return langue === 'ar' && NOMS_AR[texte] ? NOMS_AR[texte] : texte; }
+
+  function appliquerLangue() {
+    document.documentElement.lang = langue;
+    document.documentElement.dir = langue === 'ar' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    const bouton = document.querySelector('.langue');
+    if (bouton) {
+      bouton.textContent = t('langue.autre');
+      bouton.setAttribute('aria-label', t('langue.nom'));
+      bouton.lang = langue === 'ar' ? 'fr' : 'ar';
+    }
+  }
+
+  function changerLangue(callback) {
+    langue = langue === 'fr' ? 'ar' : 'fr';
+    ecrire('dawri.langue', langue);
+    appliquerLangue();
+    if (callback) callback();
+  }
+
+  // ---------------- Teintes des services ----------------
+  // Chaque service garde sa couleur partout : une teinte pâle et l'encre foncée de la même couleur.
+  const TEINTES = [
+    { bg: '#dcf1ff', ink: '#0a3a80', mark: '#1d5fd6' },  // cobalt
+    { bg: '#d6f1ee', ink: '#0b4a46', mark: '#1f7f78' },  // sarcelle
+    { bg: '#fdebd2', ink: '#6b3404', mark: '#b45309' },  // ambre
+    { bg: '#e0f2e4', ink: '#14532d', mark: '#2f7a45' }   // vert
+  ];
+  function teinte(prefixe) {
+    const i = Math.max(0, (prefixe || 'A').toUpperCase().charCodeAt(0) - 65) % TEINTES.length;
+    return TEINTES[i];
+  }
+  function appliquerTeinte(el, prefixe) {
+    const c = teinte(prefixe);
+    el.style.setProperty('--tint-bg', c.bg);
+    el.style.setProperty('--tint-ink', c.ink);
+    el.style.setProperty('--tint-mark', c.mark);
+  }
+
+  // ---------------- Attente ----------------
+  /** Même règle que le serveur (WaitTimeServiceImpl.libelle), mais dans la langue choisie. */
+  function libelleAttente(secondes) {
+    if (secondes === null || secondes === undefined) return t('attente.ferme');
+    const minutes = Math.floor(secondes / 60);
+    if (minutes < 5) return t('attente.moins5');
+    const bas = Math.floor(minutes / 5) * 5;
+    return t('attente.fourchette', { a: bas, b: bas + 5 });
+  }
+
+  function heure(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleTimeString(langue === 'ar' ? 'ar-MA' : 'fr-FR',
+      { hour: '2-digit', minute: '2-digit', numberingSystem: 'latn' });
+  }
+  function hhmm(texte) { return texte ? texte.slice(0, 5) : '—'; }
+
+  // ---------------- API ----------------
+  async function api(url, options = {}) {
+    let reponse;
+    try {
+      reponse = await fetch(url, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+      });
+    } catch {
+      throw { status: 0, message: t('erreur.reseau') };
+    }
+    const corps = await reponse.json().catch(() => ({}));
+    if (!reponse.ok) throw { status: reponse.status, message: corps.message, champs: corps.fieldErrors };
+    return corps;
+  }
+
+  // ---------------- Temps réel ----------------
+  function connecter(surConnexion, surEtat) {
+    const client = new StompJs.Client({
+      brokerURL: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`,
+      reconnectDelay: 3000,
+      onConnect: () => { surEtat(true); surConnexion(client); },
+      onWebSocketClose: () => surEtat(false)
+    });
+    client.activate();
+    return client;
+  }
+
+  // ---------------- Ticket mémorisé sur le téléphone ----------------
+  const memoire = {
+    lire() { try { return JSON.parse(lire('dawri.ticket')); } catch { return null; } },
+    ecrire(ticket) { ecrire('dawri.ticket', JSON.stringify({ token: ticket.accessToken, number: ticket.number })); },
+    effacer() { effacer('dawri.ticket'); }
+  };
+
+  return {
+    t, nom, get langue() { return langue; }, appliquerLangue, changerLangue,
+    teinte, appliquerTeinte, libelleAttente, heure, hhmm, api, connecter, memoire
+  };
+})();
