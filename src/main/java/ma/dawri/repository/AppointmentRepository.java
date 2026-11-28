@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
-    boolean existsBySlotKey(String slotKey);
     Optional<Appointment> findByAccessToken(String token);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -23,8 +22,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("SELECT a FROM Appointment a WHERE a.id = :id")
     Optional<Appointment> findByIdForUpdate(@Param("id") Long id);
 
-    List<Appointment> findByServiceTypeIdAndStartsAtGreaterThanEqualAndStartsAtLessThanAndSlotKeyIsNotNull(
-            Long serviceId, Instant from, Instant until);
+    @Query("""
+            SELECT a FROM Appointment a WHERE a.serviceType.id = :serviceId AND a.slotKey IS NOT NULL
+              AND a.startsAt < :until AND a.endsAt > :from
+            """)
+    List<Appointment> findReserves(@Param("serviceId") Long serviceId,
+                                  @Param("from") Instant from, @Param("until") Instant until);
 
     @Query("SELECT a.id FROM Appointment a WHERE a.status = :status AND a.startsAt <= :limite")
     List<Long> findIdsEnRetard(@Param("status") AppointmentStatus status, @Param("limite") Instant limite);

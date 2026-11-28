@@ -8,6 +8,7 @@
   let rendezVous;
   let requeteCreneaux = 0;
   let operation = false;
+  let derniereErreur;
 
   function dateMaroc() {
     const parties = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -22,7 +23,9 @@
   }
 
   function erreur(e) {
-    let texte = e.message || Dawri.t('erreur.reseau');
+    derniereErreur = e;
+    let texte = e.cle ? Dawri.t(e.cle) : e.message || Dawri.t('erreur.reseau');
+    if (e.status === 0) texte = Dawri.t('erreur.reseau');
     if (Dawri.langue === 'ar' && e.status) {
       const cle = `rdv.erreur.${e.status}`;
       texte = Dawri.t(cle) === cle ? Dawri.t('rdv.erreur') : Dawri.t(cle);
@@ -94,7 +97,7 @@
     e.preventDefault();
     if (operation || !$('creneau').value) return;
     const phone = $('telephone').value.trim();
-    if (phone && !/^0[5-7]\d{8}$/.test(phone)) { erreur({ message: Dawri.t('rdv.telephone.invalide') }); return; }
+    if (phone && !/^0[5-7]\d{8}$/.test(phone)) { erreur({ cle: 'rdv.telephone.invalide' }); return; }
     operation = true;
     $('reserver').disabled = true;
     $('erreur').hidden = true;
@@ -128,7 +131,10 @@
     finally { operation = false; $('annuler').disabled = false; }
   });
 
-  document.querySelector('.langue').addEventListener('click', () => Dawri.changerLangue(afficher));
+  document.querySelector('.langue').addEventListener('click', () => Dawri.changerLangue(() => {
+    afficher();
+    if (derniereErreur && !$('erreur').hidden) erreur(derniereErreur);
+  }));
   Dawri.appliquerLangue();
   (async () => {
     try {

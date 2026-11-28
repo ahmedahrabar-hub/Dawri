@@ -19,9 +19,12 @@ import lombok.NoArgsConstructor;
 import ma.dawri.exception.BusinessRuleException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 
 @Entity
-@Table(name = "appointment", indexes = @Index(columnList = "status,starts_at"))
+@Table(name = "appointment", indexes = {
+        @Index(columnList = "status,starts_at"), @Index(columnList = "service_type_id,starts_at")
+})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Appointment {
@@ -106,7 +109,7 @@ public class Appointment {
 
     public void pointer(Ticket ticket, Instant maintenant) {
         verifierPointage(maintenant);
-        this.ticket = ticket;
+        this.ticket = Objects.requireNonNull(ticket);
         status = AppointmentStatus.CHECKED_IN;
     }
 

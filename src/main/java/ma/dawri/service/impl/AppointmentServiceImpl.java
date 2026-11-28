@@ -34,7 +34,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Service
 public class AppointmentServiceImpl implements AppointmentService {
@@ -74,11 +73,12 @@ public class AppointmentServiceImpl implements AppointmentService {
         verifierService(service);
         Instant maintenant = clock.instant();
         verifierDate(date, maintenant);
-        var reserves = appointments.findByServiceTypeIdAndStartsAtGreaterThanEqualAndStartsAtLessThanAndSlotKeyIsNotNull(
-                serviceId, date.atStartOfDay(FUSEAU).toInstant(), date.plusDays(1).atStartOfDay(FUSEAU).toInstant())
-                .stream().map(Appointment::getStartsAt).collect(Collectors.toSet());
+        var reserves = appointments.findReserves(serviceId,
+                date.atStartOfDay(FUSEAU).toInstant(), date.plusDays(1).atStartOfDay(FUSEAU).toInstant());
         var disponibles = horaires(service, date).stream()
-                .filter(slot -> slot.startsAt().isAfter(maintenant) && !reserves.contains(slot.startsAt())).toList();
+                .filter(slot -> slot.startsAt().isAfter(maintenant))
+                .filter(slot -> reserves.stream().noneMatch(a -> a.getStartsAt().isBefore(slot.endsAt())
+                        && a.getEndsAt().isAfter(slot.startsAt()))).toList();
         LocalDate aujourdHui = maintenant.atZone(FUSEAU).toLocalDate();
         return new AppointmentSlotsResponse(aujourdHui, aujourdHui.plusDays(joursReservation), disponibles);
     }
@@ -96,7 +96,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         var slot = horaires(service, date).stream().filter(s -> s.startsAt().equals(request.startsAt()))
                 .findFirst().orElseThrow(() -> new BusinessRuleException("Créneau hors des horaires de l'agence"));
         if (!slot.startsAt().isAfter(maintenant)) throw new BusinessRuleException("Ce créneau est passé");
-        if (appointments.existsBySlotKey(Appointment.cleDuCreneau(service.getId(), slot.startsAt()))) {
+        if (!appointments.findReserves(service.getId(), slot.startsAt(), slot.endsAt()).isEmpty()) {
             throw new BusinessRuleException("Ce créneau vient d'être réservé, choisissez-en un autre");
         }
         var appointment = new Appointment(service, slot.startsAt(), slot.endsAt(), request.phone(), genererJeton(), maintenant);
