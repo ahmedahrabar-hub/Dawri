@@ -248,6 +248,13 @@ img, svg { display: block; }
 
 .page-personnel { max-width: 520px; display: grid; gap: 18px; }
 .formulaire-personnel:not([hidden]) { display: grid; gap: 16px; }
+.administration #contenu:not([hidden]) { display: grid; gap: 24px; }
+.administration h2 { margin-bottom: 16px; }
+.admin-form:not([hidden]) { display: grid; gap: 14px; margin-top: 20px; }
+.admin-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.admin-table { overflow-x: auto; }
+.admin-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.admin-table th, .admin-table td { padding: 12px 8px; border-bottom: 1px solid var(--control); }
 
 .case {
   display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start;

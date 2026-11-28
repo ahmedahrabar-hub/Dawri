@@ -38,6 +38,7 @@
     <section class="carte formulaire-personnel" id="compte" hidden>
       <p id="identite"></p>
       <a class="lien-discret" id="espace-agent" href="agent.html" hidden>Ouvrir l'espace agent</a>
+      <a class="lien-discret" id="espace-admin" href="admin.html" hidden>Ouvrir l'administration</a>
       <form class="formulaire-personnel" id="changement" method="post">
         <h2>Changer mon mot de passe</h2>
         <div class="champ">
@@ -72,6 +73,7 @@
       $('connexion').hidden = !!compte;
       $('compte').hidden = !compte;
       $('espace-agent').hidden = compte?.role !== 'AGENT';
+      $('espace-admin').hidden = compte?.role !== 'ADMINISTRATEUR';
       $('identite').textContent = compte ? `${compte.email} · ${roles[compte.role]}` : '';
     }
 
