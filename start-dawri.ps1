@@ -1,3 +1,5 @@
+param([switch] $ResetAdminPassword)
+
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
@@ -44,6 +46,9 @@ if ([string]::IsNullOrWhiteSpace($env:DAWRI_JWT_SECRET)) {
 if ([string]::IsNullOrWhiteSpace($env:DAWRI_ADMIN_EMAIL)) {
     $env:DAWRI_ADMIN_EMAIL = 'admin@dawri.test'
 }
+if ($ResetAdminPassword) {
+    $env:DAWRI_ADMIN_PASSWORD = ''
+}
 while ([string]::IsNullOrWhiteSpace($env:DAWRI_ADMIN_PASSWORD) -or
         $env:DAWRI_ADMIN_PASSWORD.Length -lt 8 -or
         [System.Text.Encoding]::UTF8.GetByteCount($env:DAWRI_ADMIN_PASSWORD) -gt 72) {
@@ -67,8 +72,9 @@ Write-Host "Journal : $log"
 
 # PowerShell 5 traite parfois la sortie stderr native comme une erreur bloquante.
 $ErrorActionPreference = 'Continue'
+$resetPassword = $ResetAdminPassword.IsPresent.ToString().ToLowerInvariant()
 & $java.Source -jar (Join-Path $PSScriptRoot 'target\dawri-0.0.1-SNAPSHOT.jar') `
-    --server.address=127.0.0.1 --server.port=8081 2>&1 |
+    --server.address=127.0.0.1 --server.port=8081 "--dawri.admin.reset-password=$resetPassword" 2>&1 |
     Tee-Object -FilePath $log
 $code = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'

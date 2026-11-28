@@ -133,6 +133,15 @@ public class UserService {
         creer(request, organization);
     }
 
+    /** Récupération locale explicite, accessible uniquement à l'opérateur du serveur. */
+    @Transactional
+    public void reinitialiserAdministrateur(String email, String password) {
+        User user = userRepository.findByEmailForUpdate(normaliser(email))
+                .filter(compte -> compte.getRole() == Role.ADMINISTRATEUR && compte.isActive())
+                .orElseThrow(() -> new IllegalStateException("Administrateur actif introuvable"));
+        user.changerMotDePasse(hacher(password));
+    }
+
     private ComptePersonnel creer(CreateUserRequest request, Organization organization) {
         String email = normaliser(request.email());
         if (userRepository.existsByEmail(email)) {

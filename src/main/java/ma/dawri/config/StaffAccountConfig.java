@@ -1,5 +1,6 @@
 package ma.dawri.config;
 
+import lombok.extern.slf4j.Slf4j;
 import ma.dawri.service.UserService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.Clock;
 
 @Configuration(proxyBeanMethods = false)
+@Slf4j
 public class StaffAccountConfig {
 
     @Bean
@@ -28,9 +30,13 @@ public class StaffAccountConfig {
     ApplicationListener<ApplicationReadyEvent> premierAdministrateur(UserService service,
             @Value("${dawri.admin.email:}") String email,
             @Value("${dawri.admin.password:}") String password,
-            @Value("${dawri.admin.organization-id:}") Long organizationId) {
+            @Value("${dawri.admin.organization-id:}") Long organizationId,
+            @Value("${dawri.admin.reset-password:false}") boolean resetPassword) {
         return event -> {
-            if (!email.isBlank() || !password.isEmpty()) {
+            if (resetPassword) {
+                service.reinitialiserAdministrateur(email, password);
+                log.info("Mot de passe administrateur reinitialise, compte debloque.");
+            } else if (!email.isBlank() || !password.isEmpty()) {
                 service.initialiserAdministrateur(email, password, organizationId);
             }
         };

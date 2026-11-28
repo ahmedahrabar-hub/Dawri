@@ -6,6 +6,7 @@ import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.dto.CreateUserRequest;
 import ma.dawri.dto.LoginRequest;
 import ma.dawri.entity.Agent;
+import ma.dawri.entity.Administrateur;
 import ma.dawri.entity.Organization;
 import ma.dawri.entity.Role;
 import ma.dawri.entity.User;
@@ -81,6 +82,27 @@ class UserServiceTest {
         agent.enregistrerEchec(DEBUT);
         service.connecter(new LoginRequest(EMAIL, MOT_DE_PASSE));
         assertThat(agent.getEchecsConnexion()).isZero();
+    }
+
+    @Test
+    void recupererLAdministrateurChangeLeMotDePasseEtDebloqueLeCompte() {
+        var administrateur = new Administrateur("admin@dawri.test", bcrypt.encode(MOT_DE_PASSE), organisation);
+        for (int i = 0; i < 5; i++) administrateur.enregistrerEchec(DEBUT);
+        when(users.findByEmailForUpdate("admin@dawri.test")).thenReturn(Optional.of(administrateur));
+
+        service.reinitialiserAdministrateur("ADMIN@DAWRI.TEST", "NouveauMotDePasse");
+
+        assertThat(bcrypt.matches("NouveauMotDePasse", administrateur.getPasswordHash())).isTrue();
+        assertThat(administrateur.estBloque(DEBUT)).isFalse();
+        assertThat(administrateur.getVersionJeton()).isEqualTo(1);
+    }
+
+    @Test
+    void laRecuperationLocaleRefuseUnCompteAgent() {
+        when(users.findByEmailForUpdate(EMAIL)).thenReturn(Optional.of(agent));
+        assertThatThrownBy(() -> service.reinitialiserAdministrateur(EMAIL, "NouveauMotDePasse"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(bcrypt.matches(MOT_DE_PASSE, agent.getPasswordHash())).isTrue();
     }
 
     @Test
