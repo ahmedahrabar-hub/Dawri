@@ -4,6 +4,7 @@ import ma.dawri.config.SecurityConfig;
 import ma.dawri.controller.AgentController;
 import ma.dawri.controller.AuthController;
 import ma.dawri.controller.BranchController;
+import ma.dawri.controller.ClosureController;
 import ma.dawri.controller.LiveStatsController;
 import ma.dawri.controller.PushNotificationController;
 import ma.dawri.controller.StaffController;
@@ -11,6 +12,7 @@ import ma.dawri.controller.TicketController;
 import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.dto.LoginRequest;
 import ma.dawri.entity.Role;
+import ma.dawri.exception.BranchClosedException;
 import ma.dawri.service.BranchService;
 import ma.dawri.service.AdminService;
 import ma.dawri.controller.AdminController;
@@ -19,6 +21,7 @@ import ma.dawri.controller.AppointmentController;
 import ma.dawri.service.AppointmentService;
 import ma.dawri.service.ActionLogService;
 import ma.dawri.service.CounterService;
+import ma.dawri.service.ClosureService;
 import ma.dawri.service.LiveStatsService;
 import ma.dawri.service.QueueBroadcastService;
 import ma.dawri.service.PushNotificationService;
@@ -56,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({AgentController.class, AuthController.class, BranchController.class,
         LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class,
-        ActionLogController.class, AppointmentController.class, PushNotificationController.class})
+        ActionLogController.class, AppointmentController.class, PushNotificationController.class, ClosureController.class})
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "dawri.jwt.secret=${random.value}${random.value}")
 class StaffSecurityTest {
@@ -73,6 +76,7 @@ class StaffSecurityTest {
     @MockitoBean private AdminService admin;
     @MockitoBean private ActionLogService journal;
     @MockitoBean private AppointmentService appointments;
+    @MockitoBean private ClosureService closures;
     @MockitoBean private PushNotificationService notifications;
     @MockitoBean private WebPushClient push;
 
@@ -156,6 +160,43 @@ class StaffSecurityTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/admin/branches").header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void chaqueCalendrierExigeLeBonRoleEtAccepteUniquementLaDesactivation() throws Exception {
+        String admin = jeton(Role.ADMINISTRATEUR);
+        String responsable = jeton(Role.RESPONSABLE);
+        String agent = jeton(Role.AGENT);
+        String ferie = "/api/admin/holidays/2026-12-01";
+        String fermeture = "/api/responsable/branches/1/closures/2026-12-01";
+        mvc.perform(get("/api/admin/holidays")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/holidays").header(HttpHeaders.AUTHORIZATION, responsable))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/responsable/branches").header(HttpHeaders.AUTHORIZATION, agent))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/responsable/branches/1/closures").header(HttpHeaders.AUTHORIZATION, responsable))
+                .andExpect(status().isOk());
+        mvc.perform(put(ferie).header(HttpHeaders.AUTHORIZATION, admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(put(ferie).header(HttpHeaders.AUTHORIZATION, admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\":true}")).andExpect(status().isOk());
+        mvc.perform(put(fermeture).header(HttpHeaders.AUTHORIZATION, admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\":true}")).andExpect(status().isForbidden());
+        mvc.perform(put(fermeture).header(HttpHeaders.AUTHORIZATION, responsable).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\":false}")).andExpect(status().isOk());
+        mvc.perform(delete(ferie).header(HttpHeaders.AUTHORIZATION, admin)).andExpect(status().isForbidden());
+        mvc.perform(delete(fermeture).header(HttpHeaders.AUTHORIZATION, responsable)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void leConflitDeFermetureEstIdentifiableParLesPagesCitoyennes() throws Exception {
+        when(tickets.create(any())).thenThrow(new BranchClosedException());
+        when(appointments.book(any())).thenThrow(new BranchClosedException());
+        mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BRANCH_CLOSED"));
+        mvc.perform(post("/api/appointments").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"serviceTypeId\":1,\"startsAt\":\"2026-12-01T09:00:00Z\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BRANCH_CLOSED"));
     }
 
     @Test

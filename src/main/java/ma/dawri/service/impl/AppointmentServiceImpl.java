@@ -19,6 +19,7 @@ import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.ActionLogService;
 import ma.dawri.service.AppointmentService;
+import ma.dawri.service.ClosureService;
 import ma.dawri.service.TicketService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
@@ -44,12 +45,13 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final TicketService ticketService;
     private final TicketRepository tickets;
     private final ActionLogService journal;
+    private final ClosureService closures;
     private final Clock clock;
     private final Duration dureeCreneau;
     private final int joursReservation;
 
     public AppointmentServiceImpl(AppointmentRepository appointments, ServiceTypeRepository services,
-            TicketService ticketService, TicketRepository tickets, ActionLogService journal, Clock clock,
+            TicketService ticketService, TicketRepository tickets, ActionLogService journal, ClosureService closures, Clock clock,
             @Value("${dawri.appointments.slot-minutes:15}") int minutes,
             @Value("${dawri.appointments.booking-days:30}") int jours) {
         if (minutes < 1 || minutes > 1440 || jours < 1 || jours > 365) {
@@ -60,6 +62,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         this.ticketService = ticketService;
         this.tickets = tickets;
         this.journal = journal;
+        this.closures = closures;
         this.clock = clock;
         this.dureeCreneau = Duration.ofMinutes(minutes);
         this.joursReservation = jours;
@@ -73,14 +76,18 @@ public class AppointmentServiceImpl implements AppointmentService {
         verifierService(service);
         Instant maintenant = clock.instant();
         verifierDate(date, maintenant);
+        LocalDate aujourdHui = maintenant.atZone(FUSEAU).toLocalDate();
+        LocalDate limite = aujourdHui.plusDays(joursReservation);
+        if (closures.estFermee(service.getBranch().getId(), date)) {
+            return new AppointmentSlotsResponse(aujourdHui, limite, List.of(), true);
+        }
         var reserves = appointments.findReserves(serviceId,
                 date.atStartOfDay(FUSEAU).toInstant(), date.plusDays(1).atStartOfDay(FUSEAU).toInstant());
         var disponibles = horaires(service, date).stream()
                 .filter(slot -> slot.startsAt().isAfter(maintenant))
                 .filter(slot -> reserves.stream().noneMatch(a -> a.getStartsAt().isBefore(slot.endsAt())
                         && a.getEndsAt().isAfter(slot.startsAt()))).toList();
-        LocalDate aujourdHui = maintenant.atZone(FUSEAU).toLocalDate();
-        return new AppointmentSlotsResponse(aujourdHui, aujourdHui.plusDays(joursReservation), disponibles);
+        return new AppointmentSlotsResponse(aujourdHui, limite, disponibles, false);
     }
 
     @Override
@@ -93,6 +100,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Instant maintenant = clock.instant();
         LocalDate date = request.startsAt().atZone(FUSEAU).toLocalDate();
         verifierDate(date, maintenant);
+        closures.verifierJourOuvert(service.getBranch().getId(), date);
         var slot = horaires(service, date).stream().filter(s -> s.startsAt().equals(request.startsAt()))
                 .findFirst().orElseThrow(() -> new BusinessRuleException("Créneau hors des horaires de l'agence"));
         if (!slot.startsAt().isAfter(maintenant)) throw new BusinessRuleException("Ce créneau est passé");
@@ -109,7 +117,10 @@ public class AppointmentServiceImpl implements AppointmentService {
     public AppointmentResponse get(String token) {
         var appointment = appointments.findByAccessToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous introuvable"));
-        return AppointmentResponse.of(appointment, clock.instant());
+        boolean fermee = appointment.getStatus() == AppointmentStatus.BOOKED
+                && closures.estFermee(appointment.getServiceType().getBranch().getId(),
+                        appointment.getStartsAt().atZone(FUSEAU).toLocalDate());
+        return AppointmentResponse.of(appointment, clock.instant(), fermee);
     }
 
     @Override
@@ -135,6 +146,8 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
         Instant maintenant = clock.instant();
         appointment.verifierPointage(maintenant);
+        closures.verifierJourOuvert(appointment.getServiceType().getBranch().getId(),
+                appointment.getStartsAt().atZone(FUSEAU).toLocalDate());
         var response = ticketService.create(new CreateTicketRequest(appointment.getServiceType().getId(),
                 Priority.PRIORITAIRE, appointment.getPhone()));
         var ticket = tickets.findByAccessToken(response.accessToken())

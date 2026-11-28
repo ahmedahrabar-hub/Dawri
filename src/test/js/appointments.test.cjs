@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(base, 'js/appointments.js'), 'utf8');
 const commun = fs.readFileSync(path.join(base, 'js/commun.js'), 'utf8');
 const terminer = () => new Promise(resolve => setImmediate(resolve));
 
-async function ouvrir(search = '?agence=1') {
+async function ouvrir(search = '?agence=1', { fermee = false } = {}) {
   const elements = new Map();
   const demandes = [];
   const memoire = new Map();
@@ -43,7 +43,10 @@ async function ouvrir(search = '?agence=1') {
       async api(url, options = {}) {
         demandes.push({ url, options });
         if (url.startsWith('/api/branches/')) return { name: 'Agence', services: [{ id: 1, name: 'Carte' }] };
-        if (url.startsWith('/api/appointments/slots?')) return { firstDate: '2026-01-01', lastDate: '2030-12-31', slots: [{ startsAt: debut, endsAt: debut }] };
+        if (url.startsWith('/api/appointments/slots?')) return {
+          firstDate: '2026-01-01', lastDate: '2030-12-31', closedForDate: fermee,
+          slots: fermee ? [] : [{ startsAt: debut, endsAt: debut }]
+        };
         if (options.method === 'DELETE') return { ...confirmation, status: 'CANCELLED', canCancel: false };
         if (pointe) return { ...confirmation, status: 'CHECKED_IN', ticketAccessToken: 'ticket-test', ticketNumber: 'A001', canCancel: false };
         return confirmation;
@@ -54,6 +57,15 @@ async function ouvrir(search = '?agence=1') {
   return { element, demandes, memoire, debut, adresse: () => nouvelleAdresse,
     async pointer() { pointe = true; rafraichir(); await terminer(); } };
 }
+
+test('Une agence fermée pour la date choisie affiche le motif et empêche la réservation', async () => {
+  const page = await ouvrir('?agence=1', { fermee: true });
+  assert.equal(page.element('aucun').textContent, 'agence.fermee.date');
+  assert.equal(page.element('aucun').hidden, false);
+  assert.equal(page.element('reserver').disabled, true);
+  await page.element('reservation').handlers.submit({ preventDefault() {} });
+  assert.equal(page.demandes.some(d => d.options.method === 'POST'), false);
+});
 
 test('La réservation envoie le service, le créneau et le téléphone puis conserve le lien', async () => {
   const page = await ouvrir();

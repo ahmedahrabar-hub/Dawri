@@ -5,6 +5,7 @@
   let token = params.get('t');
   let agence;
   let creneaux = [];
+  let fermee = false;
   let rendezVous;
   let requeteCreneaux = 0;
   let operation = false;
@@ -30,6 +31,7 @@
       const cle = `rdv.erreur.${e.status}`;
       texte = Dawri.t(cle) === cle ? Dawri.t('rdv.erreur') : Dawri.t(cle);
     }
+    if (e.code === 'BRANCH_CLOSED') texte = Dawri.t('agence.fermee.date');
     $('erreur').textContent = texte;
     $('erreur').hidden = false;
   }
@@ -40,6 +42,7 @@
       new Option(`${dateAffichee(slot.startsAt)} – ${dateAffichee(slot.endsAt)}`, slot.startsAt)));
     if (creneaux.some(slot => slot.startsAt === selection)) $('creneau').value = selection;
     $('aucun').hidden = creneaux.length !== 0;
+    $('aucun').textContent = Dawri.t(fermee ? 'agence.fermee.date' : 'rdv.vide');
     $('reserver').disabled = operation || !$('creneau').value;
   }
 
@@ -49,6 +52,7 @@
     if (rendezVous) {
       $('agence').textContent = Dawri.nom(rendezVous.branchName);
       $('statut').textContent = Dawri.t(`rdv.${rendezVous.status}`);
+      $('fermeture-confirmee').hidden = !rendezVous.closedForDate;
       $('service-confirme').textContent = Dawri.nom(rendezVous.serviceName);
       $('horaire').textContent = dateAffichee(rendezVous.startsAt, true);
       $('lien').value = `${location.origin}/appointment.html?t=${encodeURIComponent(token)}`;
@@ -71,6 +75,7 @@
     const version = ++requeteCreneaux;
     $('erreur').hidden = true;
     creneaux = [];
+    fermee = false;
     $('reserver').disabled = true;
     afficherCreneaux();
     if (!$('service').value || !$('date').value) return;
@@ -80,6 +85,7 @@
       $('date').min = resultat.firstDate;
       $('date').max = resultat.lastDate;
       creneaux = resultat.slots;
+      fermee = resultat.closedForDate;
       afficherCreneaux();
     } catch (e) { if (version === requeteCreneaux) erreur(e); }
   }

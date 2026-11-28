@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawri · calendrier des fermetures</title>
+  <link rel="stylesheet" href="css/dawri.css">
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="journal.html">Dawri</a>
+    <div class="outils"><a class="lien-discret" href="journal.html">Journal des actions</a><a class="lien-discret" href="login.html">Mon compte</a></div>
+  </header>
+  <main class="page">
+    <h1 id="titre">Calendrier des fermetures</h1>
+    <p class="notice" id="erreur" role="alert" hidden></p>
+    <p id="confirmation" role="status" hidden></p>
+    <section class="carte" id="calendrier" hidden>
+      <p class="sous" id="perimetre"></p>
+      <div class="champ" id="choix-agence" hidden>
+        <label for="agence">Agence</label>
+        <select id="agence"></select>
+      </div>
+      <form id="formulaire" class="admin-form" method="post">
+        <div class="champ"><label for="date">Date (heure du Maroc)</label><input id="date" type="date" required></div>
+        <div class="admin-actions"><button class="bouton" id="ajouter" type="submit">Enregistrer la date</button></div>
+      </form>
+      <div class="admin-table"><table>
+        <thead><tr><th scope="col">Date</th><th scope="col">État</th><th scope="col">Action</th></tr></thead>
+        <tbody id="dates"></tbody>
+      </table></div>
+      <p id="aucune" class="sous" hidden>Aucune date enregistrée.</p>
+    </section>
+  </main>
+  <script src="js/commun.js"></script>
+  <script src="js/personnel.js"></script>
+  <script src="js/closures.js"></script>
+</body>
+</html>

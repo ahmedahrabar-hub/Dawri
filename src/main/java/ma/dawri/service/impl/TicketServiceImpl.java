@@ -26,6 +26,7 @@ import ma.dawri.repository.TicketRepository;
 import ma.dawri.security.QrSigningService;
 import ma.dawri.service.TicketService;
 import ma.dawri.service.ActionLogService;
+import ma.dawri.service.ClosureService;
 import ma.dawri.service.WaitTimeService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,10 +34,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
@@ -61,6 +63,8 @@ public class TicketServiceImpl implements TicketService {
     private final WaitTimeService waitTimeService;
     private final QrSigningService qrSigningService;
     private final ActionLogService journal;
+    private final ClosureService closures;
+    private final Clock clock;
 
     /** Publie un TicketEvent ; QueueBroadcastService le diffuse en temps réel après le commit. */
     private final ApplicationEventPublisher events;
@@ -83,10 +87,11 @@ public class TicketServiceImpl implements TicketService {
                 .orElseThrow(() -> new ResourceNotFoundException("Service introuvable"));
 
         // 2. Règles métier : service actif, agence active et ouverte
-        verifierPriseDeTicketPossible(service);
+        ZonedDateTime maintenant = clock.instant().atZone(FUSEAU);
+        verifierPriseDeTicketPossible(service, maintenant);
 
         // 3. Numéro du jour : A001, A002... (les tickets transférés gardent leur numéro : on les compte aussi)
-        LocalDate aujourdHui = LocalDate.now(FUSEAU);
+        LocalDate aujourdHui = maintenant.toLocalDate();
         long dejaPris = ticketRepository.countNumerosDistribues(
                 service.getBranch().getId(), service.getPrefix(), aujourdHui);
         String numero = String.format("%s%03d", service.getPrefix(), dejaPris + 1);
@@ -302,12 +307,13 @@ public class TicketServiceImpl implements TicketService {
 
     // ---------------- Méthodes privées ----------------
 
-    private void verifierPriseDeTicketPossible(ServiceType service) {
+    private void verifierPriseDeTicketPossible(ServiceType service, ZonedDateTime maintenant) {
         Branch agence = service.getBranch();
         if (!service.isActive() || !agence.isActive()) {
             throw new BusinessRuleException("Ce service n'est pas disponible");
         }
-        if (controleHoraires && !agence.estOuverteA(LocalTime.now(FUSEAU))) {
+        closures.verifierJourOuvert(agence.getId(), maintenant.toLocalDate());
+        if (controleHoraires && !agence.estOuverteA(maintenant.toLocalTime())) {
             throw new BusinessRuleException("L'agence est fermée (horaires : " + agence.getOpeningTime()
                     + " - " + agence.getClosingTime() + ")");
         }

@@ -48,13 +48,13 @@
         <section class="carte journee" aria-labelledby="titre-journee">
           <h2 id="titre-journee" data-i18n="journee.titre">Aujourd'hui à l'agence</h2>
           <p class="resume" id="journee-resume"></p>
-          <div class="horaires" aria-hidden="true" dir="ltr">
+          <div class="horaires" id="journee-horaires" aria-hidden="true" dir="ltr">
             <span class="piste"></span>
             <span class="ouvert" id="journee-ouvert"></span>
             <span class="maintenant" id="journee-maintenant"></span>
           </div>
           <div class="graduations" id="journee-graduations" dir="ltr"></div>
-          <div class="legende">
+          <div class="legende" id="journee-legende">
             <span><i></i><span data-i18n="journee.legende.ouvert">Heures d'ouverture</span></span>
             <span><i class="ligne-now"></i><span id="journee-now"></span></span>
           </div>
@@ -117,9 +117,9 @@
       $('agence-orga').textContent = Dawri.nom(agence.organizationName);
       const etat = $('agence-etat');
       etat.className = 'pill ' + (agence.openNow ? 'ouverte' : 'fermee');
-      etat.textContent = agence.openNow
-        ? Dawri.t('agence.ouverte', { h: Dawri.hhmm(agence.closingTime) })
-        : Dawri.t('agence.fermee', { h: Dawri.hhmm(agence.openingTime) });
+      if (agence.closedToday) etat.textContent = Dawri.t('agence.fermee.jour');
+      else if (agence.openNow) etat.textContent = Dawri.t('agence.ouverte', { h: Dawri.hhmm(agence.closingTime) });
+      else etat.textContent = Dawri.t('agence.fermee', { h: Dawri.hhmm(agence.openingTime) });
       $('agence-adresse').textContent = agence.address || '';
       afficherJournee();
       afficherServices();
@@ -128,6 +128,14 @@
 
     /** Barre de la journée : de l'heure pleine avant l'ouverture à l'heure pleine après la fermeture. */
     function afficherJournee() {
+      const ferme = !!agence.closedToday;
+      $('journee-horaires').hidden = ferme;
+      $('journee-graduations').hidden = ferme;
+      $('journee-legende').hidden = ferme;
+      if (ferme) {
+        $('journee-resume').textContent = Dawri.t('agence.fermee.date');
+        return;
+      }
       const minutes = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
       const ouv = minutes(agence.openingTime);
       const fer = minutes(agence.closingTime);
@@ -199,7 +207,7 @@
     function afficherChoix() {
       const boite = $('choix');
       const s = agence && agence.services.find(x => x.id === choisi);
-      $('bouton').disabled = !s;
+      $('bouton').disabled = !s || agence.closedToday;
       if (!s) {
         boite.className = 'choix sans-choix';
         const cle = matchMedia('(max-width: 860px)').matches ? 'form.choisir.tel' : 'form.choisir';
@@ -267,10 +275,11 @@
     // ---------- Prendre un ticket ----------
     $('formulaire').addEventListener('submit', async evt => {
       evt.preventDefault();
-      if (!choisi) return;
+      if (!choisi || agence.closedToday) return;
       const bouton = $('bouton');
       const tel = $('tel').value.replace(/[\s.-]/g, '');   // accepte 06 12 34 56 78
       $('erreur').hidden = true;
+      delete $('erreur').dataset.i18n;
       $('champ-tel').classList.remove('erreur');
       bouton.disabled = true;
       bouton.textContent = Dawri.t('form.envoi');
@@ -287,14 +296,21 @@
         Dawri.memoire.ecrire(ticket);
         location.href = `ticket.html?t=${encodeURIComponent(ticket.accessToken)}`;
       } catch (e) {
-        if (e.champs && e.champs.phone) {
+        if (e.code === 'BRANCH_CLOSED') {
+          agence.closedToday = true;
+          agence.openNow = false;
+          afficherAgence();
+          $('erreur').dataset.i18n = 'agence.fermee.date';
+          $('erreur').textContent = Dawri.t('agence.fermee.date');
+          $('erreur').hidden = false;
+        } else if (e.champs && e.champs.phone) {
           $('champ-tel').classList.add('erreur');
           $('tel').focus();
         } else {
           $('erreur').textContent = e.message || Dawri.t('erreur.reseau');
           $('erreur').hidden = false;
         }
-        bouton.disabled = false;
+        bouton.disabled = agence.closedToday;
         bouton.textContent = Dawri.t('form.bouton');
       }
     });

@@ -16,11 +16,12 @@ import ma.dawri.repository.BranchRepository;
 import ma.dawri.repository.ServiceTypeRepository;
 import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.BranchService;
+import ma.dawri.service.ClosureService;
 import ma.dawri.service.WaitTimeService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalTime;
+import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
@@ -37,6 +38,8 @@ public class BranchServiceImpl implements BranchService {
     private final WaitTimeService waitTimeService;
     private final TicketMapper ticketMapper;
     private final QrSigningService qrSigningService;
+    private final ClosureService closures;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -50,6 +53,8 @@ public class BranchServiceImpl implements BranchService {
                 .map(this::etatDuService)
                 .toList();
 
+        var maintenant = clock.instant().atZone(FUSEAU);
+        boolean fermee = closures.estFermee(branchId, maintenant.toLocalDate());
         return new BranchResponse(
                 agence.getId(),
                 agence.getName(),
@@ -57,7 +62,8 @@ public class BranchServiceImpl implements BranchService {
                 agence.getAddress(),
                 agence.getOpeningTime(),
                 agence.getClosingTime(),
-                agence.estOuverteA(LocalTime.now(FUSEAU)),
+                !fermee && agence.estOuverteA(maintenant.toLocalTime()),
+                fermee,
                 services);
     }
 
