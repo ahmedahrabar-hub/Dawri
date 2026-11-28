@@ -8,7 +8,8 @@
     OUVERTURE: 'Ouverture', PAUSE: 'Pause', FERMETURE: 'Fermeture', POINTAGE_RENDEZ_VOUS: 'Pointage du rendez-vous'
   };
   const roles = { AGENT: 'Agent', RESPONSABLE: 'Responsable', ADMINISTRATEUR: 'Administrateur' };
-  const cibles = { COMPTE: 'Compte', AGENCE: 'Agence', SERVICE: 'Service', GUICHET: 'Guichet', TICKET: 'Ticket', RENDEZ_VOUS: 'Rendez-vous' };
+  const cibles = { COMPTE: 'Compte', AGENCE: 'Agence', SERVICE: 'Service', GUICHET: 'Guichet', TICKET: 'Ticket',
+    RENDEZ_VOUS: 'Rendez-vous', JOUR_FERIE: 'Jour férié', FERMETURE_AGENCE: 'Fermeture exceptionnelle' };
   let agences = new Map();
   let page = 0;
   let totalPages = 0;
@@ -91,6 +92,7 @@
         throw { message: "Accès réservé au responsable et à l'administrateur." };
       }
       $('administration').hidden = user.role !== 'ADMINISTRATEUR';
+      $('calendrier-fermetures').hidden = false;
       const options = await DawriPersonnel.api('/api/action-logs/options');
       agences = new Map(options.branches.map(agence => [agence.id, agence.name]));
       $('agence').append(...options.branches.map(agence => new Option(agence.name, agence.id)));
