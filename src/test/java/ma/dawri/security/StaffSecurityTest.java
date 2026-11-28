@@ -17,6 +17,7 @@ import ma.dawri.exception.BranchClosedException;
 import ma.dawri.exception.BusinessRuleException;
 import ma.dawri.exception.ResourceNotFoundException;
 import ma.dawri.service.BranchService;
+import ma.dawri.service.AgentWorkspaceService;
 import ma.dawri.service.AdminService;
 import ma.dawri.controller.AdminController;
 import ma.dawri.controller.ActionLogController;
@@ -75,6 +76,7 @@ class StaffSecurityTest {
     @Autowired private JwtService jwt;
     @MockitoBean private Clock clock;
     @MockitoBean private UserService users;
+    @MockitoBean private AgentWorkspaceService agents;
     @MockitoBean private TicketService tickets;
     @MockitoBean private CounterService counters;
     @MockitoBean private QueueBroadcastService files;

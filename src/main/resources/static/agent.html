@@ -21,9 +21,7 @@
     </a>
     <div class="outils">
       <a class="lien-discret" id="lien-compte" href="login.html">Mon compte</a>
-      <a class="lien-discret" href="display.html" target="_blank" rel="noopener">Écran de la salle</a>
-      <label class="sr-only" for="choix-guichet">Mon guichet</label>
-      <select id="choix-guichet"></select>
+      <a class="lien-discret" id="lien-salle" href="display.html" target="_blank" rel="noopener" hidden>Écran de la salle</a>
     </div>
   </header>
 
@@ -33,7 +31,7 @@
         <h1 id="titre">Guichet</h1>
         <p class="sous" id="sous-titre"></p>
       </div>
-      <div class="segments" role="group" aria-label="État du guichet" id="segments">
+      <div class="segments" role="group" aria-label="État du guichet" id="segments" hidden>
         <button type="button" data-etat="OPEN" aria-pressed="false">Ouvert</button>
         <button type="button" data-etat="PAUSED" aria-pressed="false">En pause</button>
         <button type="button" data-etat="CLOSED" aria-pressed="false">Fermé</button>
@@ -42,14 +40,22 @@
 
     <p class="notice" id="erreur" role="alert" hidden></p>
 
-    <form class="carte admin-form" id="pointage-rdv" method="post">
+    <form class="carte admin-form" id="ticket-guichet" method="post" hidden>
+      <h2>Créer un ticket au guichet</h2>
+      <div class="champ"><label for="service-guichet">Service</label><select id="service-guichet" required></select></div>
+      <label><input id="priorite-guichet" type="checkbox"> Ticket prioritaire</label>
+      <div class="admin-actions"><button class="bouton" id="delivrer" type="submit" disabled>Créer le ticket</button></div>
+      <p id="resultat-guichet" role="status" hidden></p>
+    </form>
+
+    <form class="carte admin-form" id="pointage-rdv" method="post" hidden>
       <h2>Pointer un rendez-vous</h2>
       <div class="champ"><label for="code-rdv">Lien ou code du rendez-vous présenté par le citoyen</label><input id="code-rdv" required autocomplete="off"></div>
       <button class="bouton-secondaire" id="pointer-rdv" type="submit">Enregistrer l'arrivée</button>
       <p id="resultat-rdv" role="status" hidden></p>
     </form>
 
-    <div class="grille">
+    <div class="grille" id="espace-guichet" hidden>
       <section aria-labelledby="titre-passage">
         <h2 class="sr-only" id="titre-passage">Passage en cours</h2>
 
@@ -102,23 +108,18 @@
   <script src="js/personnel.js"></script>
   <script>
     const $ = id => document.getElementById(id);
-    const agenceId = Number(new URLSearchParams(location.search).get('agence')) || 1;
-    const connexion = `login.html?agence=${agenceId}`;
-    $('lien-compte').href = connexion;
+    const connexion = 'login.html';
     const MAX_LIGNES = 8;
 
     let agence = null;       // services de l'agence (id, nom, préfixe)
-    let guichets = [];       // guichets de l'agence
     let guichet = null;      // le guichet de cet agent
     let enCours = null;      // ticket appelé à ce guichet
     const files = {};        // file de chaque service du guichet : serviceId → QueueSnapshot
     let client = null;
     let abonnements = [];
+    let creationEnCours = false;
 
     const ETATS = { OPEN: 'ouvert', PAUSED: 'en pause', CLOSED: 'fermé' };
-
-    function lire(cle) { try { return localStorage.getItem(cle); } catch { return null; } }
-    function ecrire(cle, v) { try { localStorage.setItem(cle, v); } catch { /* rien */ } }
 
     function duree(secondes) {
       const s = Math.max(0, Math.round(secondes));
@@ -128,7 +129,7 @@
       return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
     }
     function depuis(iso) { return duree((Date.now() - new Date(iso).getTime()) / 1000); }
-    function serviceParNom(nom) { return agence.services.find(s => s.name === nom); }
+    function serviceParId(id) { return agence.services.find(s => s.id === id); }
 
     function erreur(message) {
       $('erreur').textContent = message;
@@ -160,6 +161,7 @@
 
       const ouvert = guichet.status === 'OPEN';
       $('appeler').disabled = !ouvert;
+      $('delivrer').disabled = !ouvert || !$('service-guichet').value || creationEnCours;
       $('raison').hidden = ouvert;
       $('raison').textContent = ouvert ? '' : `Le guichet est ${ETATS[guichet.status]} : ouvrez-le pour appeler.`;
 
@@ -172,7 +174,7 @@
       $('libre').hidden = occupe;
       $('en-cours').hidden = !occupe;
       if (!occupe) return;
-      const s = serviceParNom(enCours.serviceName);
+      const s = serviceParId(enCours.serviceTypeId);
       Dawri.appliquerTeinte($('en-cours'), s ? s.prefix : 'A');
       $('ec-service').textContent = enCours.serviceName;
       $('ec-numero').textContent = enCours.number;
@@ -180,7 +182,7 @@
       $('ec-prio').className = 'pill ouverte';
       $('ec-depuis').textContent = depuis(enCours.calledAt);
       // On propose un autre service que celui du ticket
-      if (s) [...$('vers').options].forEach(o => { o.disabled = Number(o.value) === s.id; });
+      [...$('vers').options].forEach(o => { o.disabled = Number(o.value) === enCours.serviceTypeId; });
       const premier = [...$('vers').options].find(o => !o.disabled);
       if (premier) $('vers').value = premier.value;
     }
@@ -200,7 +202,7 @@
 
       const lignes = tickets.slice(0, MAX_LIGNES).map(t => {
         const li = document.createElement('li');
-        const s = serviceParNom(t.serviceName);
+        const s = serviceParId(t.serviceTypeId);
         li.innerHTML = `<span class="puce"></span>
           <span><span class="num"></span><span class="pill" hidden>Prioritaire</span><br><span class="svc"></span></span>
           <span class="attendu"></span>`;
@@ -227,21 +229,14 @@
     }
 
     // ---------- Données ----------
-    async function choisirGuichet(id) {
-      guichet = guichets.find(g => g.id === id) || guichets[0];
-      ecrire('dawri.guichet', guichet.id);
-      $('choix-guichet').value = guichet.id;
-      afficherGuichet();
-
+    async function chargerPoste(serviceIds) {
       // Ticket en cours (204 = aucun)
       const courant = await DawriPersonnel.api(`/api/counters/${guichet.id}/current`);
       enCours = courant.id ? courant : null;
       afficherEnCours();
 
       // Files des services du guichet
-      Object.keys(files).forEach(k => delete files[k]);
-      const ids = guichet.services.map(n => serviceParNom(n)).filter(Boolean).map(s => s.id);
-      await Promise.all(ids.map(async id => { files[id] = await DawriPersonnel.api(`/api/services/${id}/queue`); }));
+      await Promise.all(serviceIds.map(async id => { files[id] = await DawriPersonnel.api(`/api/services/${id}/queue`); }));
       afficherFile();
       abonner();
     }
@@ -250,7 +245,7 @@
       if (!client || !client.connected || !guichet) return;
       abonnements.forEach(a => a.unsubscribe());
       abonnements = Object.keys(files).map(id =>
-        client.subscribe(`/topic/service/${id}/queue`, m => {
+        client.subscribe(`/topic/agent/service/${id}/queue`, m => {
           const q = JSON.parse(m.body);
           files[q.serviceTypeId] = q;
           afficherFile();
@@ -258,25 +253,49 @@
     }
 
     async function demarrer() {
-      const compte = await DawriPersonnel.api('/api/auth/me');
-      if (compte.role !== 'AGENT') {
-        erreur('Accès réservé aux agents.');
-        return;
-      }
+      const { branchId: agenceId, counter, serviceIds } = await DawriPersonnel.api('/api/agent/counter');
+      guichet = counter;
       agence = await Dawri.api(`/api/branches/${agenceId}`);
-      guichets = await DawriPersonnel.api(`/api/branches/${agenceId}/counters`);
       $('agence').textContent = `${agence.name} · ${agence.organizationName}`;
-      $('choix-guichet').replaceChildren(...guichets.map(g => new Option(`Guichet ${g.number}`, g.id)));
-      await choisirGuichet(Number(lire('dawri.guichet')));
+      $('lien-salle').href = `display.html?agence=${agenceId}`;
+      $('service-guichet').replaceChildren(...agence.services.filter(s => serviceIds.includes(s.id))
+        .map(s => new Option(`${s.prefix} · ${s.name}`, s.id)));
+      afficherGuichet();
+      await chargerPoste(serviceIds);
+      $('segments').hidden = $('lien-salle').hidden = $('pointage-rdv').hidden = $('espace-guichet').hidden = false;
+      $('ticket-guichet').hidden = serviceIds.length === 0;
       if (window.StompJs) {
-        client = Dawri.connecter(() => abonner(), ok => {
+        client = Dawri.connecter(stomp => { client = stomp; abonner(); }, ok => {
           $('direct').classList.toggle('coupe', !ok);
           $('direct').textContent = ok ? 'Mis à jour en direct' : 'Reconnexion…';
-        });
+        }, { Authorization: `Bearer ${DawriPersonnel.jeton()}` });
       }
     }
 
     // ---------- Actions ----------
+    $('ticket-guichet').addEventListener('submit', async e => {
+      e.preventDefault();
+      const serviceTypeId = Number($('service-guichet').value);
+      if (creationEnCours || guichet?.status !== 'OPEN' || !serviceTypeId) return;
+      creationEnCours = true;
+      $('delivrer').disabled = true;
+      $('resultat-guichet').hidden = true;
+      try {
+        const priority = $('priorite-guichet').checked ? 'PRIORITAIRE' : 'NORMAL';
+        const ticket = await action(DawriPersonnel.api('/api/agent/tickets', {
+          method: 'POST', body: JSON.stringify({ serviceTypeId, priority })
+        }));
+        if (ticket) {
+          $('resultat-guichet').textContent = `Remettez le numéro ${ticket.number} au citoyen.`;
+          $('resultat-guichet').hidden = false;
+          $('priorite-guichet').checked = false;
+        }
+      } finally {
+        creationEnCours = false;
+        $('delivrer').disabled = guichet.status !== 'OPEN' || !$('service-guichet').value;
+      }
+    });
+
     $('pointage-rdv').addEventListener('submit', async e => {
       e.preventDefault();
       const saisie = $('code-rdv').value.trim();
@@ -300,12 +319,10 @@
       } finally { $('pointer-rdv').disabled = false; }
     });
 
-    $('choix-guichet').addEventListener('change', e => choisirGuichet(Number(e.target.value)).catch(erreurPersonnel));
-
     document.querySelectorAll('#segments button').forEach(b => b.addEventListener('click', async () => {
       const chemin = { OPEN: 'open', PAUSED: 'pause', CLOSED: 'close' }[b.dataset.etat];
       const g = await action(DawriPersonnel.api(`/api/counters/${guichet.id}/${chemin}`, { method: 'POST' }));
-      if (g) { guichet = g; guichets = guichets.map(x => x.id === g.id ? g : x); afficherGuichet(); }
+      if (g) { guichet = g; afficherGuichet(); }
     }));
 
     $('appeler').addEventListener('click', async () => {

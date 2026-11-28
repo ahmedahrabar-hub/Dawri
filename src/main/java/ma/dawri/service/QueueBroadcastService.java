@@ -133,8 +133,9 @@ public class QueueBroadcastService {
         // Une position de plus que la file : la dernière estimation est celle d'un ticket pris maintenant
         List<WaitEstimate> estimations = waitTimeService.estimerFile(service, enAttente.size() + 1);
 
-        messaging.convertAndSend("/topic/service/" + service.getId() + "/queue",
-                construireInstantane(service, enAttente, estimations));
+        var instantane = construireInstantane(service, enAttente, estimations);
+        messaging.convertAndSend("/topic/service/" + service.getId() + "/queue", instantane.sansTickets());
+        messaging.convertAndSend("/topic/agent/service/" + service.getId() + "/queue", instantane);
 
         for (int position = 0; position < enAttente.size(); position++) {
             Ticket t = enAttente.get(position);

@@ -3,11 +3,15 @@ package ma.dawri.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.dawri.dto.AgentTicketResponse;
+import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.dto.CounterTicketResponse;
+import ma.dawri.dto.CreateCounterTicketRequest;
 import ma.dawri.dto.CreateTicketRequest;
 import ma.dawri.dto.TicketResponse;
 import ma.dawri.dto.TransferRequest;
 import ma.dawri.dto.WaitEstimate;
 import ma.dawri.entity.Branch;
+import ma.dawri.entity.Agent;
 import ma.dawri.entity.ActionType;
 import ma.dawri.entity.Counter;
 import ma.dawri.entity.ServiceType;
@@ -82,6 +86,17 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public TicketResponse create(CreateTicketRequest request) {
+        return creer(request, null);
+    }
+
+    @Override
+    @Transactional
+    public CounterTicketResponse createAuGuichet(CreateCounterTicketRequest request, ComptePersonnel agent) {
+        var ticket = creer(new CreateTicketRequest(request.serviceTypeId(), request.priority(), null), agent);
+        return new CounterTicketResponse(ticket.number(), ticket.serviceName(), ticket.priority(), ticket.source());
+    }
+
+    private TicketResponse creer(CreateTicketRequest request, ComptePersonnel agent) {
         // 1. Verrouiller le service : les numérotations de ce service passent une par une
         ServiceType service = serviceTypeRepository.findByIdForUpdate(request.serviceTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Service introuvable"));
@@ -97,7 +112,7 @@ public class TicketServiceImpl implements TicketService {
         String numero = String.format("%s%03d", service.getPrefix(), dejaPris + 1);
 
         // 4. Canal : « sur place » seulement avec la signature du QR code de CETTE agence
-        TicketSource source = TicketSource.EN_LIGNE;
+        TicketSource source = agent == null ? TicketSource.EN_LIGNE : TicketSource.GUICHET;
         if (request.qr() != null && !request.qr().isBlank()) {
             if (!qrSigningService.verifier(service.getBranch().getId(), request.qr())) {
                 throw new BusinessRuleException("QR code invalide pour cette agence : scannez celui affiché à l'entrée");
@@ -119,6 +134,9 @@ public class TicketServiceImpl implements TicketService {
         Ticket ticket = new Ticket(numero, service, request.priorityOuNormal(),
                 source, request.phone(), genererJeton());
         ticketRepository.save(ticket);
+        if (agent != null) {
+            journal.enregistrer(agent, ActionType.CREATION, "TICKET", ticket.getId(), service.getBranch().getId(), "Source GUICHET");
+        }
 
         // 7. Position et attente estimée. L'estimation initiale est ENREGISTRÉE sur le ticket :
         //    comparée plus tard à l'attente réelle (calledAt − createdAt), elle prouve la fiabilité de l'estimation.
@@ -207,8 +225,14 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public AgentTicketResponse serve(Long ticketId) {
+        return serve(ticketId, null);
+    }
+
+    @Override
+    @Transactional
+    public AgentTicketResponse serve(Long ticketId, Agent agent) {
         Ticket ticket = trouverPourAgent(ticketId);
-        ticket.serve();   // CALLED → SERVED
+        ticket.serve(agent);   // CALLED → SERVED
 
         // La durée réelle du passage fait évoluer la moyenne du service (EWMA, valeurs aberrantes ignorées)
         Long duree = ticket.dureeServiceSecondes();

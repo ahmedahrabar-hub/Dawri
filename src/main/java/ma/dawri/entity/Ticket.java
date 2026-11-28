@@ -109,7 +109,9 @@ public class Ticket {
     @JoinColumn(name = "counter_id")
     private Counter counter;
 
-    // L'agent qui a servi le ticket sera ajouté à l'étape 14, avec les classes d'Adnan.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "served_by_agent_id")
+    private Agent servedBy;
 
     public Ticket(String number, ServiceType serviceType, Priority priority,
                   TicketSource source, String phone, String accessToken) {
@@ -153,8 +155,13 @@ public class Ticket {
 
     /** CALLED → SERVED : le passage au guichet est terminé. */
     public void serve() {
+        serve(null);
+    }
+
+    public void serve(Agent agent) {
         verifierStatut("servir", TicketStatus.CALLED);
         this.servedAt = Instant.now();
+        this.servedBy = agent;
         this.status = TicketStatus.SERVED;
     }
 

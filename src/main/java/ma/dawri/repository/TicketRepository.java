@@ -28,6 +28,10 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Query("SELECT t FROM Ticket t WHERE t.id = :id")
     Optional<Ticket> findByIdForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.id = :id AND t.counter.id = :counterId")
+    Optional<Ticket> findByIdAndCounterIdForUpdate(Long id, Long counterId);
+
     /** Retrouve un ticket grâce au lien secret du citoyen. */
     Optional<Ticket> findByAccessToken(String accessToken);
 

@@ -49,6 +49,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/responsable/branches/*/closures/*")
                             .hasRole("RESPONSABLE")
                         .requestMatchers("/api/agent/appointments/*/check-in").hasRole("AGENT")
+                        .requestMatchers(HttpMethod.GET, "/api/agent/counter").hasRole("AGENT")
+                        .requestMatchers(HttpMethod.POST, "/api/agent/tickets").hasRole("AGENT")
                         .requestMatchers(HttpMethod.GET, "/api/appointments/slots", "/api/appointments/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/appointments").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/appointments/*").permitAll()

@@ -3,6 +3,7 @@ package ma.dawri.security;
 import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.entity.Role;
 import ma.dawri.repository.BranchRepository;
+import ma.dawri.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
@@ -31,7 +32,8 @@ class StompSecurityTest {
 
     private final JwtService jwt = mock(JwtService.class);
     private final BranchRepository branches = mock(BranchRepository.class);
-    private final StompSecurity security = new StompSecurity(jwt, branches);
+    private final UserRepository users = mock(UserRepository.class);
+    private final StompSecurity security = new StompSecurity(jwt, branches, users);
 
     @Test
     void leCitoyenConserveLaFileEtNePeutNiConsulterLesStatsNiPublier() {
@@ -39,10 +41,33 @@ class StompSecurityTest {
         assertThat(security.preSend(file, null)).isSameAs(file);
         assertThatThrownBy(() -> security.preSend(message(StompCommand.SUBSCRIBE, STATS, null), null))
                 .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> security.preSend(message(StompCommand.SUBSCRIBE, "/topic/agent/service/1/queue", null), null))
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> security.preSend(message(StompCommand.SUBSCRIBE, "/topic/**", null), null))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> security.preSend(message(StompCommand.SEND, "/topic/branch/1/display", null), null))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void laFileDetailleeSuitLAffectationMemeApresLAbonnement() {
+        var compte = new ComptePersonnel(18L, "agent@dawri.test", Role.AGENT, 3L);
+        when(jwt.authentifier(AUTHORIZATION)).thenReturn(UsernamePasswordAuthenticationToken.authenticated(compte,
+                null, List.of(new SimpleGrantedAuthority("ROLE_AGENT"))));
+        when(users.agentAutorisePourFile(18L, 3L, 1L)).thenReturn(true);
+        security.preSend(message(StompCommand.CONNECT, null, AUTHORIZATION), null);
+        String file = "/topic/agent/service/1/queue";
+        Message<?> abonnement = message(StompCommand.SUBSCRIBE, file, null);
+        assertThat(security.preSend(abonnement, null)).isSameAs(abonnement);
+        assertThatThrownBy(() -> security.preSend(message(StompCommand.SUBSCRIBE, "/topic/agent/service/2/queue", null), null))
+                .isInstanceOf(AccessDeniedException.class);
+        var entetes = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        entetes.setSessionId(SESSION);
+        entetes.setDestination(file);
+        Message<?> notification = MessageBuilder.createMessage(new byte[0], entetes.getMessageHeaders());
+        assertThat(security.sorties().preSend(notification, null)).isSameAs(notification);
+        when(users.agentAutorisePourFile(18L, 3L, 1L)).thenReturn(false);
+        assertThat(security.sorties().preSend(notification, null)).isNull();
     }
 
     @Test

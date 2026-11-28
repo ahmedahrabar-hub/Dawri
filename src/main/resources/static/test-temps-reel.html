@@ -112,7 +112,7 @@
     abonnements.push(client.subscribe(tQueue, m => {
       const q = JSON.parse(m.body);
       document.getElementById('file').textContent = `${q.waitingCount} en attente · ${q.openCounters} guichet(s)`;
-      journal('log-queue', { attente: q.waitingCount, guichetsOuverts: q.openCounters, ordre: q.waiting.map(t => t.number) });
+      journal('log-queue', { attente: q.waitingCount, guichetsOuverts: q.openCounters });
     }));
 
     if (val('jeton')) {
