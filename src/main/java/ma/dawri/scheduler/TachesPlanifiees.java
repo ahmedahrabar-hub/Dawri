@@ -6,6 +6,7 @@ import ma.dawri.entity.Branch;
 import ma.dawri.repository.BranchRepository;
 import ma.dawri.service.TicketService;
 import ma.dawri.service.AppointmentService;
+import ma.dawri.service.PhoneRetentionService;
 import ma.dawri.service.StatsAggregationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -43,6 +44,13 @@ public class TachesPlanifiees {
     private final BranchRepository branchRepository;
     private final AppointmentService appointmentService;
     private final StatsAggregationService statistiques;
+    private final PhoneRetentionService conservationTelephones;
+
+    @Scheduled(initialDelay = 30_000, fixedDelay = 3_600_000)
+    public void purgerTelephonesCitoyens() {
+        int purges = conservationTelephones.purger();
+        if (purges > 0) log.info("Numéros de téléphone effacés des tickets et rendez-vous : {}", purges);
+    }
 
     @Scheduled(initialDelay = 15_000)
     @Scheduled(cron = "0 15 1 * * *", zone = "Africa/Casablanca")

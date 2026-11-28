@@ -75,7 +75,8 @@ public class Ticket {
     @Column(nullable = false, length = 10)
     private TicketSource source;
 
-    @Column(length = 20)
+    /** Après la création, seule la purge modifie cette colonne. */
+    @Column(length = 20, updatable = false)
     private String phone;
 
     @Column(nullable = false, unique = true, length = 64)

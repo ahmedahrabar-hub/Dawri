@@ -14,6 +14,7 @@ import ma.dawri.dto.HeatmapResponse;
 import ma.dawri.dto.LoginRequest;
 import ma.dawri.entity.Role;
 import ma.dawri.exception.BranchClosedException;
+import ma.dawri.exception.BusinessRuleException;
 import ma.dawri.exception.ResourceNotFoundException;
 import ma.dawri.service.BranchService;
 import ma.dawri.service.AdminService;
@@ -99,6 +100,24 @@ class StaffSecurityTest {
         mvc.perform(delete("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
         mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void laNoteCitoyennePasseParLeLienSecretEtValideLaNoteEntiere() throws Exception {
+        String adresse = "/api/tickets/jeton-citoyen/rating";
+        mvc.perform(post(adresse).contentType(MediaType.APPLICATION_JSON).content("{\"rating\":4}"))
+                .andExpect(status().isOk());
+        verify(tickets).rate("jeton-citoyen", 4);
+        for (String invalide : List.of("{}", "{\"rating\":0}", "{\"rating\":6}", "{\"rating\":4.5}")) {
+            mvc.perform(post(adresse).contentType(MediaType.APPLICATION_JSON).content(invalide))
+                    .andExpect(status().isBadRequest());
+        }
+        when(tickets.rate("jeton-citoyen", 4)).thenThrow(new BusinessRuleException("Ce ticket a déjà été noté"));
+        mvc.perform(post(adresse).contentType(MediaType.APPLICATION_JSON).content("{\"rating\":4}"))
+                .andExpect(status().isConflict());
+        when(tickets.rate("inconnu", 4)).thenThrow(new ResourceNotFoundException("Ticket introuvable"));
+        mvc.perform(post("/api/tickets/inconnu/rating").contentType(MediaType.APPLICATION_JSON).content("{\"rating\":4}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

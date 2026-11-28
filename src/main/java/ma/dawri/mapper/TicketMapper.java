@@ -34,7 +34,8 @@ public class TicketMapper {
                 estimation != null ? estimation.label() : null,
                 numeroGuichet(ticket),
                 ticket.getCreatedAt(),
-                ticket.getCalledAt()
+                ticket.getCalledAt(),
+                ticket.getRating()
         );
     }
 

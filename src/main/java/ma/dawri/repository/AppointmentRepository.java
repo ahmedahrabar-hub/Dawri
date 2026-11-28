@@ -5,6 +5,7 @@ import ma.dawri.entity.Appointment;
 import ma.dawri.entity.AppointmentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.Instant;
@@ -31,4 +32,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("SELECT a.id FROM Appointment a WHERE a.status = :status AND a.startsAt <= :limite")
     List<Long> findIdsEnRetard(@Param("status") AppointmentStatus status, @Param("limite") Instant limite);
+
+    @Modifying
+    @Query("UPDATE Appointment a SET a.phone = null WHERE a.phone IS NOT NULL AND a.createdAt <= :limite")
+    int purgerTelephones(Instant limite);
 }

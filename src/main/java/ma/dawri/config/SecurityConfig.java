@@ -57,7 +57,7 @@ public class SecurityConfig {
                                 "/api/tickets/*/transfer").hasRole("AGENT")
                         .requestMatchers(HttpMethod.GET, "/api/branches/*", "/api/branches/*/calls",
                                 "/api/branches/*/qr", "/api/tickets/*").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/tickets").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/tickets", "/api/tickets/*/rating").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/tickets/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/push/config").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/tickets/*/push-subscription").permitAll()

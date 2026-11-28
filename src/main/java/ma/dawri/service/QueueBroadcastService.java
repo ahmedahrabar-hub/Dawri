@@ -86,6 +86,7 @@ public class QueueBroadcastService {
             messaging.convertAndSend("/topic/ticket/" + ticket.getAccessToken(),
                     ticketMapper.toResponse(ticket, null, null));
         }
+        if (event.type() == Type.RATED) return;
 
         // 3. La file du service (et l'ancienne file en cas de transfert)
         diffuserFile(service);

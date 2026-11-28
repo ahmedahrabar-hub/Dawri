@@ -20,6 +20,7 @@ import ma.dawri.repository.TicketRepository;
 import ma.dawri.service.ActionLogService;
 import ma.dawri.service.AppointmentService;
 import ma.dawri.service.ClosureService;
+import ma.dawri.service.PhoneRetentionService;
 import ma.dawri.service.TicketService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
@@ -148,8 +149,10 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.verifierPointage(maintenant);
         closures.verifierJourOuvert(appointment.getServiceType().getBranch().getId(),
                 appointment.getStartsAt().atZone(FUSEAU).toLocalDate());
+        String telephone = appointment.getCreatedAt().isAfter(PhoneRetentionService.limite(maintenant))
+                ? appointment.getPhone() : null;
         var response = ticketService.create(new CreateTicketRequest(appointment.getServiceType().getId(),
-                Priority.PRIORITAIRE, appointment.getPhone()));
+                Priority.PRIORITAIRE, telephone));
         var ticket = tickets.findByAccessToken(response.accessToken())
                 .orElseThrow(() -> new IllegalStateException("Ticket du rendez-vous introuvable"));
         appointment.pointer(ticket, maintenant);
