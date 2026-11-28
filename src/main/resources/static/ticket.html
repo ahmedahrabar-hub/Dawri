@@ -80,6 +80,23 @@
         <button class="bouton-secondaire" type="button" id="activer-push" hidden data-i18n="push.activer">Activer les notifications</button>
         <p id="etat-push" role="status" hidden></p>
         <button class="lien-annuler" type="button" id="annuler" hidden data-i18n="ticket.annuler">Annuler mon ticket</button>
+        <section id="notation" hidden aria-label="Notation du service">
+          <form class="formulaire-personnel" id="form-note" method="post" hidden>
+            <div class="champ">
+              <label for="note" data-i18n="note.titre">Notez le service de 1 à 5</label>
+              <select id="note" name="rating" required>
+                <option value="" data-i18n="note.choisir">Choisissez une note</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <button class="bouton" type="submit" id="envoyer-note" data-i18n="note.envoyer">Envoyer ma note</button>
+          </form>
+          <p id="etat-note" role="status" hidden></p>
+        </section>
       </aside>
     </div>
   </main>
@@ -92,10 +109,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
   <script src="js/commun.js"></script>
   <script src="js/ticket-push.js"></script>
+  <script src="js/ticket-rating.js"></script>
   <script>
     const jeton = new URLSearchParams(location.search).get('t') || (Dawri.memoire.lire() || {}).token;
     const $ = id => document.getElementById(id);
     const push = DawriPush.creer(jeton, $('activer-push'), $('etat-push'));
+    const notation = DawriNotation.creer(jeton, nouveau => { ticket = nouveau; afficher(); });
     const MAX_POINTS = 24;
     let ticket = null;
     let connecte = false;
@@ -130,6 +149,7 @@
       $('bloc-fin').hidden = attend || appele;
       $('annuler').hidden = !attend;
       push.afficher(attend);
+      notation.afficher(ticket);
 
       if (attend) {
         const n = ticket.position ?? 0;
