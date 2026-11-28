@@ -37,6 +37,8 @@ const Dawri = (() => {
       'ticket.titre.page': 'Dawri — votre ticket',
       'agence.ouverte': 'Ouverte jusqu\'à {h}',
       'agence.fermee': 'Fermée · ouvre à {h}',
+      'agence.fermee.jour': 'Fermée aujourd’hui',
+      'agence.fermee.date': 'L’agence est fermée à cette date.',
       'agence.surplace': 'Sur place (QR code)',
       'services.titre': 'Choisissez votre service',
       'services.attente': 'en attente',
@@ -131,6 +133,8 @@ const Dawri = (() => {
       'ticket.titre.page': 'دوري — تذكرتك',
       'agence.ouverte': 'مفتوحة حتى {h}',
       'agence.fermee': 'مغلقة · تفتح على {h}',
+      'agence.fermee.jour': 'مغلقة اليوم',
+      'agence.fermee.date': 'الوكالة مغلقة في هذا التاريخ.',
       'agence.surplace': 'في عين المكان (رمز QR)',
       'services.titre': 'اختر خدمتك',
       'services.attente': 'في الانتظار',
@@ -284,7 +288,7 @@ const Dawri = (() => {
       throw { status: 0, message: t('erreur.reseau') };
     }
     const corps = await reponse.json().catch(() => ({}));
-    if (!reponse.ok) throw { status: reponse.status, message: corps.message, champs: corps.fieldErrors };
+    if (!reponse.ok) throw { status: reponse.status, message: corps.message, champs: corps.fieldErrors, code: corps.code };
     return corps;
   }
 

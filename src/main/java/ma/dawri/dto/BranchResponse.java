@@ -16,6 +16,7 @@ public record BranchResponse(
         LocalTime openingTime,
         LocalTime closingTime,
         boolean openNow,
+        boolean closedToday,
         List<ServiceStatusResponse> services
 ) {
 }

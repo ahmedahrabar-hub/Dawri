@@ -64,6 +64,11 @@ public class GlobalExceptionHandler {
         return reponse(HttpStatus.CONFLICT, e.getMessage(), req, null);
     }
 
+    @ExceptionHandler(BranchClosedException.class)
+    public ResponseEntity<ErrorResponse> agenceFermee(BranchClosedException e, HttpServletRequest req) {
+        return reponse(HttpStatus.CONFLICT, e.getMessage(), req, null, "BRANCH_CLOSED");
+    }
+
     /** 400 : un champ ne respecte pas les annotations @NotNull, @Pattern... (@Valid). */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> validation(MethodArgumentNotValidException e, HttpServletRequest req) {
@@ -101,8 +106,13 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> reponse(HttpStatus statut, String message,
                                                   HttpServletRequest req, Map<String, String> champs) {
+        return reponse(statut, message, req, champs, null);
+    }
+
+    private ResponseEntity<ErrorResponse> reponse(HttpStatus statut, String message,
+                                                  HttpServletRequest req, Map<String, String> champs, String code) {
         ErrorResponse corps = new ErrorResponse(Instant.now(), statut.value(),
-                statut.getReasonPhrase(), message, req.getRequestURI(), champs);
+                statut.getReasonPhrase(), message, req.getRequestURI(), champs, code);
         return ResponseEntity.status(statut).body(corps);
     }
 }
