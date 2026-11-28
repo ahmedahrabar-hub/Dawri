@@ -91,6 +91,10 @@ const Dawri = (() => {
       'ticket.priorite': 'Priorité',
       'ticket.normal': 'Normale',
       'ticket.annuler': 'Annuler mon ticket',
+      'push.activer': 'Activer les notifications',
+      'push.actif': 'Notifications activées pour ce ticket.',
+      'push.refuse': 'Autorisez les notifications dans les paramètres du navigateur.',
+      'push.erreur': 'Impossible d’activer les notifications. Réessayez dans un instant.',
       'ticket.annuler.confirm': 'Annuler le ticket {n} ? Vous perdrez votre place.',
       'ticket.introuvable': 'Ce ticket est introuvable. Vérifiez le lien ou prenez un nouveau ticket.',
       'appel.titre.onglet': 'À vous : guichet {g}',
@@ -183,6 +187,10 @@ const Dawri = (() => {
       'ticket.annuler': 'إلغاء تذكرتي',
       'ticket.annuler.confirm': 'إلغاء التذكرة {n}؟ ستفقد مكانك.',
       'ticket.introuvable': 'هذه التذكرة غير موجودة. تحقق من الرابط أو خذ تذكرة جديدة.',
+      'push.activer': 'تفعيل الإشعارات',
+      'push.actif': 'تم تفعيل الإشعارات لهذه التذكرة.',
+      'push.refuse': 'اسمح بالإشعارات في إعدادات المتصفح.',
+      'push.erreur': 'تعذر تفعيل الإشعارات. حاول مرة أخرى بعد قليل.',
       'appel.titre.onglet': 'دورك: الشباك {g}',
       'erreur.reseau': 'الخادم لا يستجيب. حاول بعد لحظة.'
     }
