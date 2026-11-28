@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Opérations sur les tickets : celles du citoyen (prendre, consulter, annuler)
+ * Opérations sur les tickets : celles du citoyen (prendre, consulter, annuler, noter)
  * et celles de l'agent (appeler le suivant, servir, absent, rappel, transfert).
  */
 public interface TicketService {
@@ -27,6 +27,9 @@ public interface TicketService {
 
     /** Annule le ticket du citoyen (seulement s'il est encore en attente). */
     TicketResponse cancel(String accessToken);
+
+    /** Enregistre une seule note après le passage du citoyen. */
+    TicketResponse rate(String accessToken, int rating);
 
     // ---------------- Agent ----------------
 

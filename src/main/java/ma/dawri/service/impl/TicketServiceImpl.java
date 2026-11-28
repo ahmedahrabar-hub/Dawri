@@ -152,6 +152,16 @@ public class TicketServiceImpl implements TicketService {
         return ticketMapper.toResponse(ticket, null, null);
     }
 
+    @Override
+    @Transactional
+    public TicketResponse rate(String accessToken, int rating) {
+        Ticket ticket = ticketRepository.findByAccessTokenForUpdate(accessToken)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket introuvable"));
+        ticket.noter(rating);
+        events.publishEvent(TicketEvent.of(ticket.getId(), Type.RATED));
+        return ticketMapper.toResponse(ticket, null, null);
+    }
+
     // ---------------- Agent ----------------
 
     @Override

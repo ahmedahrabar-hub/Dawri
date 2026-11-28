@@ -28,6 +28,7 @@ public record TicketResponse(
         String estimatedWaitLabel,
         Integer counterNumber,
         Instant createdAt,
-        Instant calledAt
+        Instant calledAt,
+        Integer rating
 ) {
 }
