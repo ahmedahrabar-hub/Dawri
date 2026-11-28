@@ -7,8 +7,8 @@
  *
  * 1. Lancer l'application avec le profil « charge » (base dawri_charge, 20 guichets ouverts) :
  *        mvnw spring-boot:run -Dspring-boot.run.profiles=charge
- * 2. Créer un agent et un responsable dans la base de charge via un compte administrateur.
- *    Obtenir leurs jetons via /api/auth/login, puis définir K6_AGENT_TOKEN et K6_RESPONSABLE_TOKEN.
+ * 2. Créer 20 agents affectés à des guichets distincts et un responsable via l'administration.
+ *    Le script PowerShell k6/preparer-charge.ps1 configure K6_AGENT_TOKENS et K6_RESPONSABLE_TOKEN.
  * 3. Lancer le test :
  *        k6 run k6/load-test.js
  *
@@ -22,7 +22,8 @@ import exec from 'k6/execution';
 
 const BASE = __ENV.BASE_URL || 'http://localhost:8080';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
-const AGENT_HEADERS = { Authorization: `Bearer ${__ENV.K6_AGENT_TOKEN}` };
+const NB_AGENTS = 20;
+const JETONS_AGENTS = (__ENV.K6_AGENT_TOKENS || '').split(',').map(jeton => jeton.trim()).filter(Boolean);
 const RESPONSABLE_HEADERS = { Authorization: `Bearer ${__ENV.K6_RESPONSABLE_TOKEN}` };
 
 const ticketsCrees = new Counter('tickets_crees');
@@ -50,7 +51,7 @@ export const options = {
     agents: {
       executor: 'per-vu-iterations',
       exec: 'agent',
-      vus: 20,
+      vus: NB_AGENTS,
       iterations: 1,
       maxDuration: '4m',
       startTime: '5s',
@@ -65,19 +66,25 @@ export const options = {
 
 /** Avant le test : l'agence de charge, ses services et ses guichets. */
 export function setup() {
-  if (!__ENV.K6_AGENT_TOKEN || !__ENV.K6_RESPONSABLE_TOKEN) {
-    throw new Error('Définissez K6_AGENT_TOKEN et K6_RESPONSABLE_TOKEN avant le test');
+  if (JETONS_AGENTS.length !== NB_AGENTS || !__ENV.K6_RESPONSABLE_TOKEN) {
+    throw new Error(`Définissez K6_AGENT_TOKENS avec ${NB_AGENTS} jetons séparés par des virgules et K6_RESPONSABLE_TOKEN`);
   }
   for (let id = 1; id <= 10; id++) {
     const r = http.get(`${BASE}/api/branches/${id}`);
     if (r.status === 200 && r.json('name') === 'Agence de charge') {
       const services = r.json('services').map(s => s.id);
-      const compteurs = http.get(`${BASE}/api/branches/${id}/counters`, { headers: AGENT_HEADERS });
       const stats = http.get(`${BASE}/api/stats/live?branchId=${id}`, { headers: RESPONSABLE_HEADERS });
-      if (compteurs.status !== 200 || stats.status !== 200) {
-        throw new Error(`Jetons refusés : accès agent ${compteurs.status}, accès responsable ${stats.status}`);
+      if (stats.status !== 200) {
+        throw new Error(`Accès responsable refusé (${stats.status})`);
       }
-      const guichets = compteurs.json().map(g => g.id);
+      const guichets = http.batch(JETONS_AGENTS.map(jeton => ['GET', `${BASE}/api/agent/counter`, null,
+        { headers: { Authorization: `Bearer ${jeton}` } }])).map((reponse, i) => {
+        if (reponse.status !== 200 || reponse.json('branchId') !== id || reponse.json('counter.status') !== 'OPEN') {
+          throw new Error(`Agent ${i + 1} : un guichet ouvert de l'agence de charge doit lui être affecté`);
+        }
+        return reponse.json('counter.id');
+      });
+      if (new Set(guichets).size !== NB_AGENTS) throw new Error('Chaque agent doit avoir un guichet différent');
       return { agenceId: id, services, guichets };
     }
   }
@@ -107,11 +114,13 @@ export function citoyen(data) {
 export function agent(data) {
   // Un guichet différent par agent : l'indice de l'itération dans le scénario (0 à 19), pas __VU,
   // qui est partagé avec les citoyens et donnait parfois le même guichet à deux agents.
-  const guichet = data.guichets[exec.scenario.iterationInTest % data.guichets.length];
+  const index = exec.scenario.iterationInTest % data.guichets.length;
+  const guichet = data.guichets[index];
+  const entetes = { Authorization: `Bearer ${JETONS_AGENTS[index]}` };
   const fin = Date.now() + 200 * 1000;
   while (Date.now() < fin) {
     const appel = http.post(`${BASE}/api/counters/${guichet}/call-next`, null,
-      { headers: AGENT_HEADERS, tags: { name: 'appeler le suivant' } });
+      { headers: entetes, tags: { name: 'appeler le suivant' } });
     dureeAppel.add(appel.timings.duration);
     check(appel, { 'appel traité (200, ou 404 si file vide)': x => x.status === 200 || x.status === 404 });
     if (appel.status === 404) {
@@ -126,7 +135,7 @@ export function agent(data) {
     ticketsAppeles.add(1);
     sleep(0.3 + Math.random() * 0.7);   // le passage au guichet, très accéléré
     const servi = http.post(`${BASE}/api/tickets/${appel.json('id')}/serve`, null,
-      { headers: AGENT_HEADERS, tags: { name: 'servir' } });
+      { headers: entetes, tags: { name: 'servir' } });
     if (check(servi, { 'ticket servi (200)': x => x.status === 200 })) ticketsServis.add(1);
   }
 }
