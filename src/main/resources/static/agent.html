@@ -42,6 +42,13 @@
 
     <p class="notice" id="erreur" role="alert" hidden></p>
 
+    <form class="carte admin-form" id="pointage-rdv" method="post">
+      <h2>Pointer un rendez-vous</h2>
+      <div class="champ"><label for="code-rdv">Lien ou code du rendez-vous présenté par le citoyen</label><input id="code-rdv" required autocomplete="off"></div>
+      <button class="bouton-secondaire" id="pointer-rdv" type="submit">Enregistrer l'arrivée</button>
+      <p id="resultat-rdv" role="status" hidden></p>
+    </form>
+
     <div class="grille">
       <section aria-labelledby="titre-passage">
         <h2 class="sr-only" id="titre-passage">Passage en cours</h2>
@@ -270,6 +277,29 @@
     }
 
     // ---------- Actions ----------
+    $('pointage-rdv').addEventListener('submit', async e => {
+      e.preventDefault();
+      const saisie = $('code-rdv').value.trim();
+      let token = saisie;
+      try {
+        if (!/^[A-Za-z0-9_-]{43}$/.test(token)) token = new URL(saisie).searchParams.get('t');
+        if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Code de rendez-vous invalide.');
+      } catch {
+        erreur('Présentez le lien complet ou le code du rendez-vous.');
+        return;
+      }
+      $('pointer-rdv').disabled = true;
+      $('resultat-rdv').hidden = true;
+      try {
+        const rendezVous = await action(DawriPersonnel.api(`/api/agent/appointments/${encodeURIComponent(token)}/check-in`, { method: 'POST' }));
+        if (rendezVous) {
+          $('resultat-rdv').textContent = `Arrivée enregistrée : ticket prioritaire ${rendezVous.ticketNumber}.`;
+          $('resultat-rdv').hidden = false;
+          $('code-rdv').value = '';
+        }
+      } finally { $('pointer-rdv').disabled = false; }
+    });
+
     $('choix-guichet').addEventListener('change', e => choisirGuichet(Number(e.target.value)).catch(erreurPersonnel));
 
     document.querySelectorAll('#segments button').forEach(b => b.addEventListener('click', async () => {

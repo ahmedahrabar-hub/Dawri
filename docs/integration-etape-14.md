@@ -7,3 +7,9 @@
 - Le journal des tickets et guichets reprend `ComptePersonnel` du contexte de sécurité. Vérifier cette identité avec l'affectation lors de l'intégration.
 - Ajouter le point d'accès agent de création d'un ticket de source `GUICHET`.
 - Rejouer la suite MySQL et les scénarios k6 avec les comptes du personnel. Les jetons k6 se transmettent via `K6_AGENT_TOKEN` et `K6_RESPONSABLE_TOKEN`.
+
+## Rendez-vous
+
+- Les fermetures et jours fériés de l'étape D doivent être vérifiés dans la réservation de rendez-vous et la création de tickets.
+- La purge des téléphones de l'étape H devra couvrir `Appointment.phone` et `Ticket.phone`.
+- Le pointage utilise `TicketService.create` avec la priorité `PRIORITAIRE` et conserve ses règles de téléphone et d'horaires. La source reste celle de cette méthode. Le point d'accès de source `GUICHET` appartient à l'étape 14.
