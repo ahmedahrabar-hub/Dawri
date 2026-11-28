@@ -246,6 +246,9 @@ img, svg { display: block; }
 .champ.erreur input { border-color: var(--negative); }
 .champ.erreur .aide { color: var(--negative); }
 
+.page-personnel { max-width: 520px; display: grid; gap: 18px; }
+.formulaire-personnel:not([hidden]) { display: grid; gap: 16px; }
+
 .case {
   display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start;
   padding: 14px 16px; border-radius: var(--radius-inner); background: var(--raised);
