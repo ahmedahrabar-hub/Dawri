@@ -9,10 +9,13 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 import java.util.List;
+import java.util.Collection;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByOrganizationIdOrderByIdAsc(Long organizationId);
+
+    List<User> findByOrganizationIdAndIdIn(Long organizationId, Collection<Long> ids);
 
     @Query("SELECT a FROM Agent a WHERE a.counter.id = :counterId")
     Optional<ma.dawri.entity.Agent> findAgentByCounterId(@Param("counterId") Long counterId);

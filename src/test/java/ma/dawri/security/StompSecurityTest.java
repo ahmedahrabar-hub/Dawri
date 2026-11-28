@@ -1,5 +1,8 @@
 package ma.dawri.security;
 
+import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.entity.Role;
+import ma.dawri.repository.BranchRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
@@ -27,7 +30,8 @@ class StompSecurityTest {
     private static final String AUTHORIZATION = "Bearer jeton-de-test";
 
     private final JwtService jwt = mock(JwtService.class);
-    private final StompSecurity security = new StompSecurity(jwt);
+    private final BranchRepository branches = mock(BranchRepository.class);
+    private final StompSecurity security = new StompSecurity(jwt, branches);
 
     @Test
     void leCitoyenConserveLaFileEtNePeutNiConsulterLesStatsNiPublier() {
@@ -43,18 +47,25 @@ class StompSecurityTest {
 
     @Test
     void leResponsableRecoitLesStatsTantQueSonJetonResteValide() {
-        var authentication = UsernamePasswordAuthenticationToken.authenticated("responsable", null,
+        var compte = new ComptePersonnel(1L, "responsable@dawri.test", Role.RESPONSABLE, 3L);
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(compte, null,
                 List.of(new SimpleGrantedAuthority("ROLE_RESPONSABLE")));
         when(jwt.authentifier(AUTHORIZATION)).thenReturn(authentication);
+        when(branches.existsByIdAndOrganizationId(1L, 3L)).thenReturn(true);
         security.preSend(message(StompCommand.CONNECT, null, AUTHORIZATION), null);
         Message<?> abonnement = message(StompCommand.SUBSCRIBE, STATS, null);
         assertThat(security.preSend(abonnement, null)).isSameAs(abonnement);
+        assertThatThrownBy(() -> security.preSend(message(StompCommand.SUBSCRIBE, "/topic/branch/2/stats", null), null))
+                .isInstanceOf(AccessDeniedException.class);
 
         var entetes = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
         entetes.setSessionId(SESSION);
         entetes.setDestination(STATS);
         Message<?> statistiques = MessageBuilder.createMessage(new byte[0], entetes.getMessageHeaders());
         assertThat(security.sorties().preSend(statistiques, null)).isSameAs(statistiques);
+        when(branches.existsByIdAndOrganizationId(1L, 3L)).thenReturn(false);
+        assertThat(security.sorties().preSend(statistiques, null)).isNull();
+        when(branches.existsByIdAndOrganizationId(1L, 3L)).thenReturn(true);
         when(jwt.authentifier(AUTHORIZATION)).thenThrow(new BadCredentialsException("Expiré"));
         assertThat(security.sorties().preSend(statistiques, null)).isNull();
     }
