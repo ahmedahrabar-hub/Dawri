@@ -5,6 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import ma.dawri.dto.ErrorResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -24,6 +28,23 @@ import java.util.Map;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> authentification(AuthenticationException e, HttpServletRequest req) {
+        String message = e.getMessage();
+        if (e instanceof LockedException) {
+            return reponse(HttpStatus.LOCKED, message, req, null);
+        }
+        if (!(e instanceof BadCredentialsException)) {
+            message = "Connexion du personnel requise";
+        }
+        return reponse(HttpStatus.UNAUTHORIZED, message, req, null);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> accesRefuse(AccessDeniedException e, HttpServletRequest req) {
+        return reponse(HttpStatus.FORBIDDEN, "Accès refusé", req, null);
+    }
 
     /** 404 : ticket, guichet ou service inexistant, file vide. */
     @ExceptionHandler(ResourceNotFoundException.class)

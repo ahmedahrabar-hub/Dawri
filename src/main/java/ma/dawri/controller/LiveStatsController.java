@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Chiffres en direct pour le tableau de bord du responsable.
- * Accès public pour l'instant (DevSecurityConfig) ; réservé au rôle MANAGER avec la sécurité JWT d'Adnan.
+ * Accès réservé au rôle RESPONSABLE.
  */
 @RestController
 @RequestMapping("/api/stats")
