@@ -37,6 +37,7 @@
   </div>
   <div class="barre">
     <button onclick="prendreTicket()">1. Prendre un ticket</button>
+    <a href="login.html">Connexion agent</a>
     Guichet <input id="guichet" value="1">
     <button onclick="action('/api/counters/' + val('guichet') + '/open')">Ouvrir le guichet</button>
     <button onclick="action('/api/counters/' + val('guichet') + '/pause')">Mettre en pause</button>
@@ -65,6 +66,8 @@
     </div>
   </div>
 
+<script src="js/commun.js"></script>
+<script src="js/personnel.js"></script>
 <script>
   const val = id => document.getElementById(id).value.trim();
   const heure = () => new Date().toLocaleTimeString('fr-FR');
@@ -127,14 +130,16 @@
   }
 
   async function appelApi(url, corps) {
-    const r = await fetch(url, {
+    const options = {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: corps ? JSON.stringify(corps) : null
-    });
-    const json = await r.json();
-    if (!r.ok) alert(`${r.status} : ${json.message}`);
-    return r.ok ? json : null;
+      body: corps ? JSON.stringify(corps) : undefined
+    };
+    try {
+      return await (url === '/api/tickets' ? Dawri.api(url, options) : DawriPersonnel.api(url, options));
+    } catch (e) {
+      alert(e.message || 'Le serveur ne répond pas.');
+      return null;
+    }
   }
 
   async function prendreTicket() {
@@ -155,8 +160,7 @@
 
   async function servir() {
     if (!dernierAppele) { alert("Aucun ticket appelé depuis cette page"); return; }
-    await appelApi(`/api/tickets/${dernierAppele}/serve`);
-    dernierAppele = null;
+    if (await appelApi(`/api/tickets/${dernierAppele}/serve`)) dernierAppele = null;
   }
 </script>
 </body>
