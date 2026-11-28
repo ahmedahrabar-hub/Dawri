@@ -12,6 +12,8 @@ import java.util.Optional;
 
 public interface ServiceTypeRepository extends JpaRepository<ServiceType, Long> {
 
+    List<ServiceType> findByBranchIdOrderByIdAsc(Long branchId);
+
     /** Services actifs d'une agence. */
     List<ServiceType> findByBranchIdAndActiveTrue(Long branchId);
 

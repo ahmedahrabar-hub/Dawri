@@ -2,6 +2,9 @@ package ma.dawri.controller;
 
 import lombok.RequiredArgsConstructor;
 import ma.dawri.dto.BranchResponse;
+import ma.dawri.dto.ComptePersonnel;
+import ma.dawri.service.AdminService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import ma.dawri.dto.CounterResponse;
 import ma.dawri.dto.DisplayMessage;
 import ma.dawri.dto.QrResponse;
@@ -24,6 +27,7 @@ public class BranchController {
 
     private final BranchService branchService;
     private final CounterService counterService;
+    private final AdminService adminService;
 
     /** L'agence et ses services, avec le nombre de personnes en attente et l'attente estimée. */
     @GetMapping("/{branchId}")
@@ -39,10 +43,11 @@ public class BranchController {
 
     /**
      * Le QR code signé à imprimer à l'entrée de l'agence.
-     * Accès public jusqu'à son intégration à l'espace administrateur.
+     * Réservé à l'administrateur de l'organisation.
      */
     @GetMapping("/{branchId}/qr")
-    public QrResponse qr(@PathVariable Long branchId) {
+    public QrResponse qr(@PathVariable Long branchId, @AuthenticationPrincipal ComptePersonnel admin) {
+        adminService.verifierAgence(admin, branchId);
         return branchService.qrCode(branchId);
     }
 

@@ -64,6 +64,12 @@ public abstract class User {
 
     public abstract Role getRole();
 
+    public void modifierCompte(String email, boolean active) {
+        this.email = email;
+        this.active = active;
+        versionJeton++;
+    }
+
     public boolean estBloque(Instant maintenant) {
         return bloqueJusquAu != null && maintenant.isBefore(bloqueJusquAu);
     }

@@ -112,6 +112,9 @@ public class QueueBroadcastService {
             counterRepository.findById(event.counterId())
                     .ifPresent(guichet -> {
                         guichet.getServices().forEach(this::diffuserFile);
+                        event.anciensServices().stream()
+                                .filter(id -> guichet.getServices().stream().noneMatch(s -> s.getId().equals(id)))
+                                .forEach(id -> serviceTypeRepository.findById(id).ifPresent(this::diffuserFile));
                         diffuserStats(guichet.getBranch().getId());
                     });
         } catch (Exception e) {

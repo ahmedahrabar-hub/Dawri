@@ -36,7 +36,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/api/auth/me", "/api/auth/password").authenticated()
-                        .requestMatchers("/api/admin/users", "/api/admin/users/*/unlock").hasRole("ADMINISTRATEUR")
+                        .requestMatchers("/api/admin/**", "/api/branches/*/qr").hasRole("ADMINISTRATEUR")
                         .requestMatchers("/api/stats/live").hasRole("RESPONSABLE")
                         .requestMatchers("/api/counters/**", "/api/branches/*/counters", "/api/services/*/queue",
                                 "/api/tickets/*/serve", "/api/tickets/*/no-show", "/api/tickets/*/recall",

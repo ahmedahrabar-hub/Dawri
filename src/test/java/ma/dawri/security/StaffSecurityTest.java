@@ -11,6 +11,8 @@ import ma.dawri.dto.ComptePersonnel;
 import ma.dawri.dto.LoginRequest;
 import ma.dawri.entity.Role;
 import ma.dawri.service.BranchService;
+import ma.dawri.service.AdminService;
+import ma.dawri.controller.AdminController;
 import ma.dawri.service.CounterService;
 import ma.dawri.service.LiveStatsService;
 import ma.dawri.service.QueueBroadcastService;
@@ -42,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({AgentController.class, AuthController.class, BranchController.class,
-        LiveStatsController.class, StaffController.class, TicketController.class})
+        LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class})
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "dawri.jwt.secret=${random.value}${random.value}")
 class StaffSecurityTest {
@@ -56,6 +58,7 @@ class StaffSecurityTest {
     @MockitoBean private QueueBroadcastService files;
     @MockitoBean private BranchService branches;
     @MockitoBean private LiveStatsService stats;
+    @MockitoBean private AdminService admin;
 
     @BeforeEach
     void preparer() {
@@ -64,11 +67,24 @@ class StaffSecurityTest {
 
     @Test
     void leCitoyenConserveLesRoutesExistantesSansJetonPersonnel() throws Exception {
-        mvc.perform(get("/api/branches/1/qr")).andExpect(status().isOk());
+        mvc.perform(get("/api/branches/1/qr")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
         mvc.perform(delete("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
         mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void administrationEtQrExigentUnAdministrateur() throws Exception {
+        mvc.perform(get("/api/admin/branches")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/branches").header(HttpHeaders.AUTHORIZATION, jeton(Role.AGENT)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/branches/1/qr").header(HttpHeaders.AUTHORIZATION, jeton(Role.RESPONSABLE)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/branches/1/qr").header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/branches").header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
+                .andExpect(status().isOk());
     }
 
     @Test
