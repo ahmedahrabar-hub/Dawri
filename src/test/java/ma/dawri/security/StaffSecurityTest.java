@@ -14,6 +14,8 @@ import ma.dawri.service.BranchService;
 import ma.dawri.service.AdminService;
 import ma.dawri.controller.AdminController;
 import ma.dawri.controller.ActionLogController;
+import ma.dawri.controller.AppointmentController;
+import ma.dawri.service.AppointmentService;
 import ma.dawri.service.ActionLogService;
 import ma.dawri.service.CounterService;
 import ma.dawri.service.LiveStatsService;
@@ -46,7 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({AgentController.class, AuthController.class, BranchController.class,
-        LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class, ActionLogController.class})
+        LiveStatsController.class, StaffController.class, TicketController.class, AdminController.class,
+        ActionLogController.class, AppointmentController.class})
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "dawri.jwt.secret=${random.value}${random.value}")
 class StaffSecurityTest {
@@ -62,6 +65,7 @@ class StaffSecurityTest {
     @MockitoBean private LiveStatsService stats;
     @MockitoBean private AdminService admin;
     @MockitoBean private ActionLogService journal;
+    @MockitoBean private AppointmentService appointments;
 
     @BeforeEach
     void preparer() {
@@ -75,6 +79,27 @@ class StaffSecurityTest {
         mvc.perform(delete("/api/tickets/jeton-citoyen")).andExpect(status().isOk());
         mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content("{\"serviceTypeId\":1}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void laReservationRestePubliqueEtLePointageExigeLeRoleAgent() throws Exception {
+        mvc.perform(get("/api/appointments/slots").param("serviceTypeId", "1").param("date", "2026-12-01"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/appointments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceTypeId\":1,\"startsAt\":\"2026-12-01T09:00:00Z\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/appointments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serviceTypeId\":1,\"startsAt\":\"2026-12-01T09:00:00Z\",\"phone\":\"abc\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/appointments/jeton-citoyen")).andExpect(status().isOk());
+        mvc.perform(delete("/api/appointments/jeton-citoyen")).andExpect(status().isOk());
+        mvc.perform(post("/api/agent/appointments/jeton-citoyen/check-in")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/agent/appointments/jeton-citoyen/check-in")
+                        .header(HttpHeaders.AUTHORIZATION, jeton(Role.ADMINISTRATEUR)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/agent/appointments/jeton-citoyen/check-in")
+                        .header(HttpHeaders.AUTHORIZATION, jeton(Role.AGENT)))
+                .andExpect(status().isOk());
     }
 
     @Test
