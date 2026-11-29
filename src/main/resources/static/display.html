@@ -65,9 +65,13 @@
     .son:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     [lang="ar"] { font-family: "IBM Plex Sans Arabic", var(--font); }
 
+    /* Fenêtre étroite (écran en portrait, demi-écran) : les blocs s'empilent et la page défile,
+       au lieu de serrer les deux blocs dans la hauteur de la fenêtre (le guichet débordait du champ cobalt). */
     @media (max-width: 860px) {
-      body { overflow: auto; }
+      html, body { height: auto; }
+      body { display: block; overflow: auto; }
       .ecran { grid-template-columns: 1fr; }
+      .appel h1 { font-size: clamp(96px, 28vw, 200px); }
       .bandeau { font-size: 15px; }
       .consigne { display: grid; gap: 4px; }
       .consigne .sep { display: none; }
